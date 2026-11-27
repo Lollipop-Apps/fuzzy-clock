@@ -1,0 +1,19 @@
+{
+  "language": "en",
+  "hourWords": ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"],
+  "slots": [
+    { "minutes": 0,  "template": "%s o'clock",         "hourRef": "current" },
+    { "minutes": 5,  "template": "five past %s",       "hourRef": "current" },
+    { "minutes": 10, "template": "ten past %s",        "hourRef": "current" },
+    { "minutes": 15, "template": "quarter past %s",    "hourRef": "current" },
+    { "minutes": 20, "template": "twenty past %s",     "hourRef": "current" },
+    { "minutes": 25, "template": "twenty-five past %s","hourRef": "current" },
+    { "minutes": 30, "template": "half past %s",       "hourRef": "current" },
+    { "minutes": 35, "template": "twenty-five to %s",  "hourRef": "next" },
+    { "minutes": 40, "template": "twenty to %s",       "hourRef": "next" },
+    { "minutes": 45, "template": "quarter to %s",      "hourRef": "next" },
+    { "minutes": 50, "template": "ten to %s",          "hourRef": "next" },
+    { "minutes": 55, "template": "five to %s",         "hourRef": "next" }
+  ],
+  "presets": {}
+}

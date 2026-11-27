@@ -1,2 +1,18 @@
-# fuzzy-clock
-Clock in menu bar, but in semi-accurate text form
+# Fuzzy Clock
+
+Uhrzeit in der macOS-Menüleiste — aber ehrlich vage: „Kurz vor halb Neun" statt 08:33. Alle 5 Minuten ±2,5 min, 12h-Format, Textfarbe wandert über das Zeitfenster zwischen zwei frei wählbaren Farben.
+
+- Deutsch mit Ost-/West-Presets (Radio „aktuelle/nächste Stunde" pro Minuten-Slot), Englisch als Beispiel für weitere Sprachen.
+- Alle Texte (Stundenwörter + 12 Minuten-Templates) in den Einstellungen editierbar.
+- Sprache, Farben, Autostart: Einstellungen-Tab „Allgemein".
+
+## Bauen & Starten
+
+```bash
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+xcrun swift run
+```
+
+Oder `Package.swift` in Xcode öffnen → Schema FuzzyClock → ⌘R.
+
+Details für Mitbauer:innen und Coding-Agents: [AGENTS.md](AGENTS.md). Produktidee: [IDEA.md](IDEA.md).

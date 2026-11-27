@@ -1,0 +1,158 @@
+import SwiftUI
+import AppKit
+import ServiceManagement
+
+struct SettingsView: View {
+    var body: some View {
+        TabView {
+            GeneralTab()
+                .tabItem { Label("Allgemein", systemImage: "gearshape") }
+            HoursTab()
+                .tabItem { Label("Stunden", systemImage: "1.circle") }
+            MinutesTab()
+                .tabItem { Label("Minuten", systemImage: "5.circle") }
+        }
+        .padding()
+        .frame(width: 580, height: 460)
+    }
+}
+
+// MARK: - Allgemein
+
+private struct GeneralTab: View {
+    @ObservedObject private var store = ConfigStore.shared
+    @State private var autostartError: String?
+
+    private var autostartAvailable: Bool {
+        Bundle.main.bundleURL.pathExtension == "app"
+    }
+
+    var body: some View {
+        Form {
+            Picker("Sprache", selection: languageBinding) {
+                Text("Automatisch").tag(nil as String?)
+                ForEach(store.availableLanguages, id: \.self) { lang in
+                    Text(lang).tag(lang as String?)
+                }
+            }
+
+            ColorPicker("Farbe −2,5 min", selection: colorBinding(\.colorStart), supportsOpacity: false)
+            ColorPicker("Farbe +2,5 min", selection: colorBinding(\.colorEnd), supportsOpacity: false)
+
+            Toggle("Beim Anmelden starten", isOn: autostartBinding)
+            if !autostartAvailable {
+                Text("Autostart ist nur im fertigen App-Bundle verfügbar (nicht bei `swift run`).")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if let autostartError {
+                Text(autostartError).font(.caption).foregroundStyle(.red)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var languageBinding: Binding<String?> {
+        Binding(
+            get: { store.user.languageOverride },
+            set: { newValue in
+                if let lang = newValue {
+                    store.setLanguage(lang)
+                } else {
+                    store.user.languageOverride = nil
+                    let auto = Locale.current.language.languageCode?.identifier ?? "en"
+                    if store.availableLanguages.contains(auto) { store.setLanguage(auto) }
+                }
+            })
+    }
+
+    private func colorBinding(_ keyPath: WritableKeyPath<UserConfig, UserConfig.HexColor>) -> Binding<Color> {
+        Binding(
+            get: {
+                let h = store.user[keyPath: keyPath]
+                return Color(.sRGB, red: h.red, green: h.green, blue: h.blue)
+            },
+            set: { newColor in
+                guard let ns = NSColor(newColor).usingColorSpace(.sRGB) else { return }
+                store.user[keyPath: keyPath] = UserConfig.HexColor(
+                    red: Double(ns.redComponent),
+                    green: Double(ns.greenComponent),
+                    blue: Double(ns.blueComponent))
+            })
+    }
+
+    private var autostartBinding: Binding<Bool> {
+        Binding(
+            get: { SMAppService.mainApp.status == .enabled },
+            set: { enable in
+                do {
+                    if enable { try SMAppService.mainApp.register() }
+                    else { try SMAppService.mainApp.unregister() }
+                    autostartError = nil
+                } catch {
+                    autostartError = error.localizedDescription
+                }
+            })
+    }
+}
+
+// MARK: - Stunden
+
+private struct HoursTab: View {
+    @ObservedObject private var store = ConfigStore.shared
+
+    var body: some View {
+        Form {
+            Section("Wort für die Stunde — erscheint im Text anstelle von %s") {
+                ForEach(store.active.hourWords.indices, id: \.self) { i in
+                    TextField("\(i + 1) Uhr:", text: $store.active.hourWords[i])
+                        .textFieldStyle(.roundedBorder)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Minuten
+
+private struct MinutesTab: View {
+    @ObservedObject private var store = ConfigStore.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                if !store.presetNames.isEmpty {
+                    Text("Presets:").foregroundStyle(.secondary)
+                    ForEach(store.presetNames, id: \.self) { name in
+                        Button(name) { store.applyPreset(name) }
+                    }
+                }
+                Spacer()
+                Button("Zurücksetzen") { store.resetLanguage() }
+            }
+
+            ScrollView {
+                LazyVStack(spacing: 6) {
+                    ForEach($store.active.slots) { $slot in
+                        HStack(spacing: 10) {
+                            Text(String(format: ":%02d", slot.minutes))
+                                .font(.body.monospacedDigit())
+                                .frame(width: 34, alignment: .leading)
+                            TextField("Text mit %s", text: $slot.template)
+                                .textFieldStyle(.roundedBorder)
+                            Picker("Stunde", selection: $slot.hourRef) {
+                                Text("aktuelle").tag(HourRef.current)
+                                Text("nächste").tag(HourRef.next)
+                            }
+                            .pickerStyle(.radioGroup)
+                            .labelsHidden()
+                            .fixedSize()
+                        }
+                    }
+                }
+                .padding(.trailing, 8)
+            }
+        }
+        .padding(.top, 4)
+    }
+}
