@@ -27,21 +27,52 @@ final class ConfigStore: ObservableObject {
 
     // MARK: - Resource loading
 
+    /// Bundle candidates: SPM's Bundle.module plus the resource bundle next to
+    /// the executable (covers the standalone .build/debug copy and ad-hoc runs).
+    nonisolated private static var searchBundles: [Bundle] {
+        var bundles: [Bundle] = [.module]
+        if let exe = Bundle.main.executableURL {
+            let candidate = exe.deletingLastPathComponent()
+                .appendingPathComponent("FuzzyClock_FuzzyClock.bundle")
+            if FileManager.default.fileExists(atPath: candidate.path),
+               let b = Bundle(url: candidate) {
+                bundles.append(b)
+            }
+        }
+        return bundles
+    }
+
+    /// `.copy("Resources")` nests one level deep (Contents/Resources/Resources/),
+    /// so every lookup checks the bundle root AND the "Resources" subdirectory.
+    nonisolated private static let subdirectories: [String?] = [nil, "Resources"]
+
     nonisolated static func scanLanguages() -> [String] {
-        let urls = Bundle.module.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? []
-        return urls.compactMap { url in
-            let name = url.deletingPathExtension().lastPathComponent
-            guard name.hasPrefix("fuzzy.") else { return nil }
-            return String(name.dropFirst("fuzzy.".count))
-        }.sorted()
+        var found: Set<String> = []
+        for bundle in searchBundles {
+            for sub in subdirectories {
+                for url in bundle.urls(forResourcesWithExtension: "json", subdirectory: sub) ?? [] {
+                    let name = url.deletingPathExtension().lastPathComponent
+                    if name.hasPrefix("fuzzy.") {
+                        found.insert(String(name.dropFirst("fuzzy.".count)))
+                    }
+                }
+            }
+        }
+        return found.sorted()
     }
 
     nonisolated static func loadResource(_ language: String) -> LanguageConfig? {
-        guard let url = Bundle.module.url(forResource: "fuzzy.\(language)", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let config = try? JSONDecoder().decode(LanguageConfig.self, from: data)
-        else { return nil }
-        return config
+        for bundle in searchBundles {
+            for sub in subdirectories {
+                guard let url = bundle.url(forResource: "fuzzy.\(language)",
+                                           withExtension: "json", subdirectory: sub),
+                      let data = try? Data(contentsOf: url),
+                      let config = try? JSONDecoder().decode(LanguageConfig.self, from: data)
+                else { continue }
+                return config
+            }
+        }
+        return nil
     }
 
     // MARK: - Active language

@@ -13,7 +13,7 @@ struct SettingsView: View {
                 .tabItem { Label("Minuten", systemImage: "5.circle") }
         }
         .padding()
-        .frame(width: 580, height: 460)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

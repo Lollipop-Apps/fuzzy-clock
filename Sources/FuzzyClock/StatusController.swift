@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// Owns the NSStatusItem: fuzzy text + interpolated color, refreshed every 5 s.
 /// NSStatusItem is used (not MenuBarExtra) because MenuBarExtra renders its
@@ -8,6 +9,19 @@ final class StatusController: NSObject {
     private let store: ConfigStore
     private let item: NSStatusItem
     private var timer: Timer?
+    private lazy var settingsWindow: NSWindow = makeSettingsWindow()
+
+    private func makeSettingsWindow() -> NSWindow {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 580, height: 460),
+            styleMask: [.titled, .closable, .miniaturizable],
+            backing: .buffered, defer: false)
+        window.title = "Fuzzy Clock Einstellungen"
+        window.isReleasedWhenClosed = false
+        window.center()
+        window.contentView = NSHostingView(rootView: SettingsView())
+        return window
+    }
 
     init(store: ConfigStore) {
         self.store = store
@@ -52,9 +66,6 @@ final class StatusController: NSObject {
 
     @objc private func openSettings() {
         NSApp.activate(ignoringOtherApps: true)
-        // Selector renamed across macOS versions; try both.
-        if !NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil) {
-            NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)
-        }
+        settingsWindow.makeKeyAndOrderFront(nil)
     }
 }
