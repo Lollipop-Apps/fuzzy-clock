@@ -41,5 +41,6 @@ In Xcode: `Package.swift` öffnen (kein .xcodeproj nötig), Schema FuzzyClock, �
 ## Grenzen / bekannte Baustellen
 
 - **Autostart (`SMAppService`) braucht ein echtes .app-Bundle.** Bei `swift run` zeigt der Settings-Tab einen Hinweis statt abzustürzen. Für Produktion: Target als App bundlen (Xcode-App-Template oder `xcodebuild` + plist mit `LSUIElement`).
-- Settings-Fenster-Öffnen vom Statusmenu läuft über `showSettingsWindow:`/`showPreferencesWindow:`-Selector-Heuristik — bei großem macOS-Update prüfen.
+- Settings-Fenster ist ein echtes `NSWindow` mit `NSHostingView` (Statusmenu → "Einstellungen…"). Kein `showSettingsWindow:`-Selector-Hack mehr — der war auf neueren macOS-Versionen tot und das Fenster blieb unsichtbar.
+- Ressourcen-Lookup sucht bewusst zwei Bundle-Kandidaten (Bundle.module + `FuzzyClock_FuzzyClock.bundle` neben dem Executable) und zwei Ebenen (Bundle-Root + `Resources/`-Unterordner), weil `.copy("Resources")` die Dateien nach `Contents/Resources/Resources/` nestet. `FuzzyClock --selftest` verifiziert das in Sekunden.
 - `UserConfig.overrides` speichert pro Sprache die volle Config; Löschen eines Overrides = „Zurücksetzen"-Button.
