@@ -42,57 +42,31 @@ final class StatusController: NSObject {
         let c1 = store.user.colorStart
         let c2 = store.user.colorEnd
         let appearance = item.button?.effectiveAppearance ?? NSAppearance(named: .darkAqua)!
-        let match: NSAppearance.Name? = appearance.bestMatch(from: [.aqua, .darkAqua])
-        let key = "\(text)|\(c1)|\(c2)|\(match?.rawValue ?? "")"
+        // Issue #1 (Klarstellung 28.11.): the colour travels in TIME across
+        // the 5-minute window, not spatially across the glyphs: colour 1 at
+        // -2.5 min, system (label) colour at the ±0 point, colour 2 at +2.5.
+        let p = FuzzyEngine.progress(for: now)
+        var sys = UserConfig.HexColor(red: 1, green: 1, blue: 1)
+        appearance.performAsCurrentDrawingAppearance {
+            let s = NSColor.labelColor.usingColorSpace(.sRGB) ?? .labelColor
+            sys = UserConfig.HexColor(red: s.redComponent,
+                                      green: s.greenComponent,
+                                      blue: s.blueComponent)
+        }
+        let blended = FuzzyEngine.blend(start: c1, system: sys, end: c2, at: p)
+        let key = "\(text)|\(blended)"
         guard key != lastImageKey else { return }
         lastImageKey = key
 
         let button = item.button
-        appearance.performAsCurrentDrawingAppearance {
-            button?.image = Self.gradientLabel(text: text, start: c1, end: c2)
-        }
-        button?.attributedTitle = NSAttributedString(string: "")
-        button?.imagePosition = .imageOnly
-    }
-
-    /// Renders the fuzzy text filled with a horizontal 3-stop gradient:
-    /// left colour → system (label) colour at the centre → right colour.
-    private static func gradientLabel(text: String,
-                                      start: UserConfig.HexColor,
-                                      end: UserConfig.HexColor) -> NSImage {
-        let font = NSFont.menuBarFont(ofSize: 0)
-        let attr = NSAttributedString(string: text, attributes: [.font: font])
-        let textSize = attr.size()
-        let pad: CGFloat = 3
-        let size = NSSize(width: ceil(textSize.width) + pad * 2,
-                          height: ceil(textSize.height) + pad * 2)
-
-        let image = NSImage(size: size, flipped: false) { rect in
-            // 1. glyphs as mask
-            let textRect = NSRect(x: pad, y: pad,
-                                  width: textSize.width, height: textSize.height)
-            NSColor.labelColor.set()
-            attr.draw(in: textRect)
-            // 2. gradient over the glyphs only (system colour resolved for the
-            //    drawing appearance as the centre stop)
-            let sys = NSColor.labelColor.usingColorSpace(.sRGB) ?? .labelColor
-            let sysHex = UserConfig.HexColor(red: sys.redComponent,
-                                             green: sys.greenComponent,
-                                             blue: sys.blueComponent)
-            let colors = [
-                NSColor(srgbRed: start.red, green: start.green, blue: start.blue, alpha: 1),
-                NSColor(srgbRed: sysHex.red, green: sysHex.green, blue: sysHex.blue, alpha: 1),
-                NSColor(srgbRed: end.red, green: end.green, blue: end.blue, alpha: 1)
-            ]
-            if let gradient = NSGradient(colors: colors, atLocations: [0, 0.5, 1],
-                                         colorSpace: .sRGB) {
-                NSGraphicsContext.current?.compositingOperation = .sourceAtop
-                gradient.draw(in: rect, angle: 0)
-            }
-            return true
-        }
-        image.isTemplate = false
-        return image
+        let attr = NSAttributedString(string: text, attributes: [
+            .font: NSFont.menuBarFont(ofSize: 0),
+            .foregroundColor: NSColor(srgbRed: blended.red, green: blended.green,
+                                      blue: blended.blue, alpha: 1),
+        ])
+        button?.image = nil
+        button?.imagePosition = .noImage
+        button?.attributedTitle = attr
     }
 
     private func buildMenu() {

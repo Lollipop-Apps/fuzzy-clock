@@ -25,9 +25,10 @@ enum FuzzyEngine {
         return min(max(t, 0), 1)
     }
 
-    /// 3-stop blend across the text width: `start` at the left edge (0.0),
-    /// the system color at the centre (0.5, the ±0 point), `end` at the right
-    /// edge (1.0). Pure so it can be unit-tested without AppKit.
+    /// 3-stop blend over TIME within the 5-minute window: `start` at -2.5 min
+    /// (p = 0), the system color at the ±0 point (p = 0.5), `end` at +2.5 min
+    /// (p = 1). The text itself always carries one uniform colour. Pure so it
+    /// can be unit-tested without AppKit.
     static func blend(start: UserConfig.HexColor,
                       system: UserConfig.HexColor,
                       end: UserConfig.HexColor,
