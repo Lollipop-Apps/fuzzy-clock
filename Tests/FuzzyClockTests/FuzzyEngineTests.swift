@@ -109,4 +109,33 @@ final class FuzzyEngineTests: XCTestCase {
         }
         XCTAssertEqual(FuzzyEngine.text(for: date(20, 15), config: c, calendar: cal), "viertel Neun")
     }
+
+    // MARK: - Farbverlauf (Issue #1)
+
+    private let cRed    = UserConfig.HexColor(red: 1, green: 0, blue: 0)
+    private let cGrey   = UserConfig.HexColor(red: 0.5, green: 0.5, blue: 0.5)
+    private let cBlue   = UserConfig.HexColor(red: 0, green: 0, blue: 1)
+
+    func testBlendStops() {
+        func blend(_ p: Double) -> UserConfig.HexColor {
+            FuzzyEngine.blend(start: cRed, system: cGrey, end: cBlue, at: p)
+        }
+        // Ränder und Mitte (±0 = Systemfarbe)
+        XCTAssertEqual(blend(0).red, 1, accuracy: 1e-9)
+        XCTAssertEqual(blend(0.5).red, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(blend(0.5).green, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(blend(1).blue, 1, accuracy: 1e-9)
+        // Linksmitte: exakte Mischung rot→grau, Blau noch nicht im Spiel
+        XCTAssertEqual(blend(0.25).red, 0.75, accuracy: 1e-9)
+        XCTAssertEqual(blend(0.25).green, 0.25, accuracy: 1e-9)
+        XCTAssertEqual(blend(0.25).blue, 0.25, accuracy: 1e-9)
+        // Rechtsmitte: Mischung grau→blau
+        XCTAssertEqual(blend(0.75).red, 0.25, accuracy: 1e-9)
+        XCTAssertEqual(blend(0.75).blue, 0.75, accuracy: 1e-9)
+    }
+
+    func testBlendClampsOutOfRange() {
+        XCTAssertEqual(FuzzyEngine.blend(start: cRed, system: cGrey, end: cBlue, at: -1), cRed)
+        XCTAssertEqual(FuzzyEngine.blend(start: cRed, system: cGrey, end: cBlue, at: 2), cBlue)
+    }
 }

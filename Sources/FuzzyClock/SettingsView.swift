@@ -36,8 +36,8 @@ private struct GeneralTab: View {
                 }
             }
 
-            ColorPicker("Farbe −2,5 min", selection: colorBinding(\.colorStart), supportsOpacity: false)
-            ColorPicker("Farbe +2,5 min", selection: colorBinding(\.colorEnd), supportsOpacity: false)
+            ColorPicker("Farbe links (−2,5 min)", selection: colorBinding(\.colorStart), supportsOpacity: false)
+            ColorPicker("Farbe rechts (+2,5 min)", selection: colorBinding(\.colorEnd), supportsOpacity: false)
 
             Toggle("Beim Anmelden starten", isOn: autostartBinding)
             if !autostartAvailable {
