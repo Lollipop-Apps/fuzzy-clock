@@ -42,6 +42,45 @@ enum FuzzyEngine {
             blue:  a.blue  + (b.blue  - a.blue)  * f)
     }
 
+    /// ISO-8601 week number (1...53) of the given date.
+    static func isoWeek(for date: Date) -> Int {
+        Calendar(identifier: .iso8601).component(.weekOfYear, from: date)
+    }
+
+    /// Month calendar as Monday-first week rows with their ISO week numbers.
+    struct MonthGrid: Equatable {
+        var year: Int
+        var month: Int
+        var rows: [[Int?]]   // day of month, nil = padding outside the month
+        var weeks: [Int]     // ISO week number per row (from the row's Thursday)
+    }
+
+    /// Calendar grid for the month containing `date`. Rows always have 7 cells.
+    static func monthGrid(for date: Date, calendar: Calendar = .current) -> MonthGrid {
+        let monthStart = calendar.dateInterval(of: .month, for: date)!.start
+        let days = calendar.range(of: .day, in: .month, for: monthStart)!.count
+        let c = calendar.dateComponents([.year, .month], from: monthStart)
+        // Offset of the 1st within a Monday-first week (Mo=0 ... So=6).
+        let weekday = calendar.component(.weekday, from: monthStart) // 1 = Sunday
+        let offset = (weekday + 5) % 7
+
+        var cells: [Int?] = Array(repeating: nil, count: offset)
+        cells.append(contentsOf: (1...days).map { Optional($0) })
+        while cells.count % 7 != 0 { cells.append(nil) }
+        let rows = stride(from: 0, to: cells.count, by: 7).map {
+            Array(cells[$0..<$0 + 7])
+        }
+
+        // ISO rule: the week number is defined by the week's Thursday.
+        let weeks = rows.indices.map { row in
+            let rowStart = calendar.date(byAdding: .day, value: row * 7 - offset,
+                                         to: monthStart)!
+            let thursday = calendar.date(byAdding: .day, value: 3, to: rowStart)!
+            return isoWeek(for: thursday)
+        }
+        return MonthGrid(year: c.year!, month: c.month!, rows: rows, weeks: weeks)
+    }
+
     /// The fuzzy text for a given instant and language config.
     static func text(for date: Date, config: LanguageConfig, calendar: Calendar = .current) -> String {
         let (hour24, minute) = slot(for: date, calendar: calendar)

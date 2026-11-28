@@ -97,6 +97,15 @@ final class StatusController: NSObject {
 
     private func buildMenu() {
         let menu = NSMenu()
+        // Issue #2: left click opens this menu — calendar popup on top.
+        // Disabled item: clicking the calendar must not close the menu.
+        let popup = NSMenuItem()
+        popup.isEnabled = false
+        let host = NSHostingView(rootView: CalendarPopupView())
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        popup.view = host
+        menu.addItem(popup)
+        menu.addItem(.separator())
         let settings = NSMenuItem(title: "Einstellungen…",
                                   action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
