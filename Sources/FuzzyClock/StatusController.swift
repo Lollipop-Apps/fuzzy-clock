@@ -94,9 +94,27 @@ final class StatusController: NSObject {
           srgbRed: blended.red, green: blended.green,
           blue: blended.blue, alpha: 1),
       ])
-    button?.image = nil
-    button?.imagePosition = .noImage
-    button?.attributedTitle = attr
+    // Issue #9: dunkle 20%-Pille, damit helle Nutzerfarben auf hellem
+    // Desktop lesbar bleiben. Hintergrund als gezeichnetes Image, nicht als
+    // .backgroundColor-Attribut: die Titel-Renderung von NSButtonCell
+    // unterstützt laut Doku kein Background-Attribut (verifiziert per
+    // Pixelprobe — Attribut wurde schlicht ignoriert).
+    let textSize = attr.size()
+    let barH = button?.bounds.height ?? 22
+    let pillSize = NSSize(
+      width: ceil(textSize.width) + 10, height: max(barH - 4, ceil(textSize.height) + 2))
+    let pill = NSImage(size: pillSize, flipped: false) { rect in
+      NSColor.black.withAlphaComponent(0.2).setFill()
+      NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2).fill()
+      attr.draw(at: NSPoint(x: 5, y: (rect.height - textSize.height) / 2))
+      return true
+    }
+    // Kein Template: System-Färbung würde die Nutzerfarben zerstören (vgl.
+    // Entscheidung #3, MenuBarExtra).
+    pill.isTemplate = false
+    button?.attributedTitle = NSAttributedString(string: "")
+    button?.image = pill
+    button?.imagePosition = .imageOnly
   }
 
   private func buildMenu() {
