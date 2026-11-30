@@ -56,9 +56,9 @@ private struct GeneralTab: View {
     var body: some View {
         Form {
             Picker(L10n.t("language", lang), selection: languageBinding) {
-                Text(L10n.t("language_auto", lang)).tag(nil as String?)
+                Text(L10n.t("language_auto", lang)).tag("")
                 ForEach(store.availableLanguages, id: \.self) { lang in
-                    Text(lang).tag(lang as String?)
+                    Text(lang).tag(lang)
                 }
             }
 
@@ -92,16 +92,21 @@ private struct GeneralTab: View {
                 set: { SystemClock.setDialMode($0) })
     }
 
-    private var languageBinding: Binding<String?> {
+    /// Non-optional sentinel binding: the optional-tag Picker occasionally
+    /// fires a spurious set on first render, which used to silently replace
+    /// the user's language pin with the system language. With a "" sentinel
+    /// and the no-op guard, spurious writes carry the current value and die.
+    private var languageBinding: Binding<String> {
         Binding(
-            get: { store.user.languageOverride },
+            get: { store.user.languageOverride ?? "" },
             set: { newValue in
-                if let lang = newValue {
-                    store.setLanguage(lang)
-                } else {
+                guard newValue != (store.user.languageOverride ?? "") else { return }
+                if newValue.isEmpty {
                     store.user.languageOverride = nil
                     let auto = Locale.current.language.languageCode?.identifier ?? "en"
-                    if store.availableLanguages.contains(auto) { store.setLanguage(auto) }
+                    store.applyLanguage(store.availableLanguages.contains(auto) ? auto : store.activeLanguage)
+                } else {
+                    store.setLanguage(newValue)
                 }
             })
     }
