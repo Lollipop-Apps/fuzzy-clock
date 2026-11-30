@@ -54,15 +54,17 @@ func blurred(_ src: CGContext, radius: CGFloat) -> CGImage? {
   return cg
 }
 func drawHands(_ ctx: CGContext, color: CGColor) {
+  // Thomas, 30.11.: der lange duenne Minutenzeiger zeigt in den Fuzzy-Keil
+  // (285°), der kurze dicke Stundenzeiger nach unten (180°).
   ctx.setLineCap(.round)
   ctx.setStrokeColor(color)
-  ctx.setLineWidth(30)
-  ctx.move(to: center)
-  ctx.addLine(to: anglePoint(285, radius: dialRadius * 0.52))
-  ctx.strokePath()
   ctx.setLineWidth(19)
   ctx.move(to: center)
-  ctx.addLine(to: anglePoint(180, radius: dialRadius * 0.76))
+  ctx.addLine(to: anglePoint(285, radius: dialRadius * 0.76))
+  ctx.strokePath()
+  ctx.setLineWidth(30)
+  ctx.move(to: center)
+  ctx.addLine(to: anglePoint(180, radius: dialRadius * 0.52))
   ctx.strokePath()
   ctx.setFillColor(color)
   ctx.fillEllipse(in: CGRect(x: center.x - 21, y: center.y - 21, width: 42, height: 42))
