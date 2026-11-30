@@ -27,6 +27,10 @@ enum L10n {
             "template_placeholder": "Text mit %s",
             "hour_current": "aktuelle",
             "hour_next": "nächste",
+            "system_clock_section": "System-Uhr",
+            "system_clock_dial": "Auf Analog-Minimal reduzieren",
+            "system_clock_open_settings": "Uhr-Optionen in den Systemeinstellungen öffnen",
+            "system_clock_info": "Ersetzen oder ausblenden lässt sich die System-Uhr auf macOS 26+ nicht — der Schalter dazu liegt in einem geschützten Bereich, den keine App schreiben darf (verifiziert auf 27.2). Der kleinste legale Hebel: Analog-Zeiger ohne Datum, gut ⅓ der Breite, aus den Augen. Stets umkehrbar; die Menüleiste flackert kurz.",
         ],
         "en": [
             "tab_general": "General",
@@ -48,6 +52,10 @@ enum L10n {
             "template_placeholder": "Text with %s",
             "hour_current": "current",
             "hour_next": "next",
+            "system_clock_section": "system clock",
+            "system_clock_dial": "reduce to minimal analog dial",
+            "system_clock_open_settings": "open clock options in system settings",
+            "system_clock_info": "macOS 26+ lets no app replace or hide the system clock — the switch lives in a protected area apps may not write (verified on 27.2). The smallest legal lever: an analog dial without date, roughly ⅓ the width, out of sight. Always reversible; the menu bar flickers briefly.",
         ],
     ]
 
