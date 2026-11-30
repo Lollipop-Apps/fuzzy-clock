@@ -5,17 +5,36 @@ import ServiceManagement
 struct SettingsView: View {
     @ObservedObject private var store = ConfigStore.shared
 
+    enum Tab: Hashable { case general, hours, minutes }
+    @State private var tab: Tab = SettingsView.initialTab()
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             GeneralTab()
                 .tabItem { Label(L10n.t("tab_general", store.activeLanguage), systemImage: "gearshape") }
+                .tag(Tab.general)
             HoursTab()
                 .tabItem { Label(L10n.t("tab_hours", store.activeLanguage), systemImage: "1.circle") }
+                .tag(Tab.hours)
             MinutesTab()
                 .tabItem { Label(L10n.t("tab_minutes", store.activeLanguage), systemImage: "5.circle") }
+                .tag(Tab.minutes)
         }
-        .padding()
+        // No outer padding: every tab is a grouped Form with its own insets,
+        // so all three share identical margins.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Test hook: `FuzzyClock --settings --settings-tab=minutes` opens that tab
+    /// directly (lets headless checks screenshot each tab without clicking).
+    private static func initialTab() -> Tab {
+        let arg = CommandLine.arguments.first { $0.hasPrefix("--settings-tab=") }?
+            .replacingOccurrences(of: "--settings-tab=", with: "")
+        switch arg {
+        case "hours": return .hours
+        case "minutes": return .minutes
+        default: return .general
+        }
     }
 }
 
@@ -102,6 +121,53 @@ private struct GeneralTab: View {
     }
 }
 
+// MARK: - Card primitives
+//
+// Grouped Forms on macOS 26/27 re-lay-out TextFields into their own trailing
+// column (width and alignment of .frame() are ignored → jagged edges). For the
+// two list tabs we therefore draw the grouped look ourselves: section header +
+// rounded secondary-background card with fixed-width columns. Deterministic.
+
+private struct Card<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 0) { content }
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(.background.secondary))
+    }
+}
+
+private struct SectionHeader: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct ListScroll<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) { content }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+private func rowDivider() -> some View {
+    Divider().padding(.leading, 44)
+}
+
 // MARK: - Stunden
 
 private struct HoursTab: View {
@@ -110,17 +176,23 @@ private struct HoursTab: View {
     private var lang: String { store.activeLanguage }
 
     var body: some View {
-        Form {
-            Section(L10n.t("hours_section", lang)) {
-                ForEach(store.active.hourWords.indices, id: \.self) { i in
-                    TextField(String(format: L10n.t("hour_label", lang), i + 1),
-                              text: $store.active.hourWords[i])
-                        .textFieldStyle(.roundedBorder)
-                        .frame(maxWidth: fieldMaxWidth)
+        ListScroll {
+            SectionHeader(text: L10n.t("hours_section", lang))
+            Card {
+                ForEach(Array(store.active.hourWords.enumerated()), id: \.offset) { i, _ in
+                    HStack(spacing: 10) {
+                        Text(String(format: L10n.t("hour_label", lang), i + 1))
+                            .frame(width: 84, alignment: .leading)
+                        TextField("", text: $store.active.hourWords[i])
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: fieldMaxWidth)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 7)
+                    if i < store.active.hourWords.count - 1 { rowDivider() }
                 }
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -152,10 +224,12 @@ private struct MinutesTab: View {
     private var lang: String { store.activeLanguage }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+        ListScroll {
+            HStack(spacing: 10) {
                 if !store.presetNames.isEmpty {
-                    Text(L10n.t("presets", lang)).foregroundStyle(.secondary)
+                    Text(L10n.t("presets", lang))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
                     ForEach(store.presetNames, id: \.self) { name in
                         Button(name) { store.applyPreset(name) }
                     }
@@ -163,34 +237,34 @@ private struct MinutesTab: View {
                 Spacer()
                 Button(L10n.t("reset", lang)) { store.resetLanguage() }
             }
-
-            ScrollView {
-                LazyVStack(spacing: 6) {
-                    ForEach($store.active.slots) { $slot in
-                        HStack(spacing: 10) {
-                            Text(String(format: ":%02d", slot.minutes))
-                                .font(.body.monospacedDigit())
-                                .frame(width: 34, alignment: .leading)
-                            TextField(L10n.t("template_placeholder", lang), text: $slot.template)
-                                .textFieldStyle(.roundedBorder)
-                                .frame(maxWidth: fieldMaxWidth)
-                            HStack(spacing: 12) {
-                                RadioRow(title: L10n.t("hour_current", lang),
-                                         selected: slot.hourRef == .current) {
-                                    slot.hourRef = .current
-                                }
-                                RadioRow(title: L10n.t("hour_next", lang),
-                                         selected: slot.hourRef == .next) {
-                                    slot.hourRef = .next
-                                }
+            Card {
+                ForEach(Array(store.active.slots.enumerated()), id: \.offset) { idx, _ in
+                    HStack(spacing: 10) {
+                        Text(String(format: ":%02d", store.active.slots[idx].minutes))
+                            .font(.body.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .frame(width: 34, alignment: .leading)
+                        TextField("", text: $store.active.slots[idx].template,
+                                  prompt: Text(L10n.t("template_placeholder", lang)))
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: fieldMaxWidth)
+                        Spacer(minLength: 8)
+                        HStack(spacing: 12) {
+                            RadioRow(title: L10n.t("hour_current", lang),
+                                     selected: store.active.slots[idx].hourRef == .current) {
+                                store.active.slots[idx].hourRef = .current
                             }
-                            .fixedSize()
+                            RadioRow(title: L10n.t("hour_next", lang),
+                                     selected: store.active.slots[idx].hourRef == .next) {
+                                store.active.slots[idx].hourRef = .next
+                            }
                         }
+                        .fixedSize()
                     }
+                    .padding(.vertical, 7)
+                    if idx < store.active.slots.count - 1 { rowDivider() }
                 }
-                .padding(.trailing, 8)
             }
         }
-        .padding(.top, 4)
     }
 }
