@@ -27,15 +27,22 @@ final class ConfigStore: ObservableObject {
 
     // MARK: - Resource loading
 
-    /// Bundle candidates: SPM's Bundle.module plus the resource bundle next to
-    /// the executable (covers the standalone .build/debug copy and ad-hoc runs).
+    /// Bundle candidates: SPM's Bundle.module, the resource bundle next to the
+    /// executable (covers the standalone .build/debug copy and ad-hoc runs),
+    /// and the one inside a real .app's Contents/Resources (see make-app.sh).
     nonisolated private static var searchBundles: [Bundle] {
-        var bundles: [Bundle] = [.module]
+        var candidates: [URL] = []
         if let exe = Bundle.main.executableURL {
-            let candidate = exe.deletingLastPathComponent()
-                .appendingPathComponent("FuzzyClock_FuzzyClock.bundle")
-            if FileManager.default.fileExists(atPath: candidate.path),
-               let b = Bundle(url: candidate) {
+            candidates.append(exe.deletingLastPathComponent()
+                .appendingPathComponent("FuzzyClock_FuzzyClock.bundle"))
+        }
+        if let res = Bundle.main.resourceURL {
+            candidates.append(res
+                .appendingPathComponent("FuzzyClock_FuzzyClock.bundle"))
+        }
+        var bundles: [Bundle] = [.module]
+        for candidate in candidates where FileManager.default.fileExists(atPath: candidate.path) {
+            if let b = Bundle(url: candidate) {
                 bundles.append(b)
             }
         }
