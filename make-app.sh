@@ -30,6 +30,44 @@ mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
 cp ".build/release/${APP}" "$OUT/Contents/MacOS/${APP}"
 cp -R ".build/release/${RES_BUNDLE}" "$OUT/Contents/Resources/"
 
+# ---- Icon: AppIcon.icon (Icon-Composer-Doku, hell+dark) + .icns-Fallback ----
+# macOS 26+ waehlt die Appearance-Variante aus Assets.car; aeeltere Systeme
+# nutzen das klassische Squircle-.icns. Quellen: Icon/ (Layer-Generator:
+# Icon/make_icon_layers.swift, Face-PNGs + icon.json: Icon/AppIcon.icon).
+# actool loest relative Pfade gegen ein altes Arbeitsverzeichnis — alles absolut.
+echo "==> Icon: actool AppIcon.icon -> Assets.car"
+PARTIAL_PLIST="$(mktemp)"
+xcrun actool "$PWD/Icon/AppIcon.icon" \
+    --compile "$PWD/$OUT/Contents/Resources" \
+    --platform macosx --minimum-deployment-target 26.0 \
+    --app-icon AppIcon \
+    --output-format human-readable-text \
+    --output-partial-info-plist "$PARTIAL_PLIST" >/dev/null
+rm -f "$PARTIAL_PLIST"
+# Belegpflicht: die Dark-Variante muss wirklich im car stecken.
+# Erst puffern, dann matchen — grep -q + pipefail = SIGPIPE-Falle.
+ICON_INFO="$(xcrun assetutil --info "$PWD/$OUT/Contents/Resources/Assets.car")"
+case "$ICON_INFO" in
+    *[Dd]ark*) ;;
+    *) echo "!! Assets.car enthaelt keine Dark-Rendition" >&2; exit 1 ;;
+esac
+echo "==> Icon: iconutil -> AppIcon.icns (Fallback fuer Systeme < 26)"
+ICONSET="$(mktemp -d)/AppIcon.iconset"
+mkdir -p "$ICONSET"
+A="$PWD/Icon/icns"
+cp "$A/icon_16x16.png"       "$ICONSET/icon_16x16.png"
+cp "$A/icon_32x32.png"       "$ICONSET/icon_16x16@2x.png"
+cp "$A/icon_32x32.png"       "$ICONSET/icon_32x32.png"
+cp "$A/icon_32x32@2x.png"    "$ICONSET/icon_32x32@2x.png"
+cp "$A/icon_128x128.png"     "$ICONSET/icon_128x128.png"
+cp "$A/icon_256x256.png"     "$ICONSET/icon_128x128@2x.png"
+cp "$A/icon_256x256.png"     "$ICONSET/icon_256x256.png"
+cp "$A/icon_512x512.png"     "$ICONSET/icon_256x256@2x.png"
+cp "$A/icon_512x512.png"     "$ICONSET/icon_512x512.png"
+cp "$A/icon_512x512@2x.png"  "$ICONSET/icon_512x512@2x.png"
+xcrun iconutil -c icns "$ICONSET" -o "$PWD/$OUT/Contents/Resources/AppIcon.icns"
+rm -rf "$(dirname "$ICONSET")"
+
 cat > "$OUT/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -37,6 +75,8 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
 <dict>
     <key>CFBundleDevelopmentRegion</key><string>de</string>
     <key>CFBundleExecutable</key><string>${APP}</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundleIconName</key><string>AppIcon</string>
     <key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleName</key><string>${APP}</string>
