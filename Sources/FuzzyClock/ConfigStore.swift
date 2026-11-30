@@ -225,5 +225,14 @@ final class ConfigStore: ObservableObject {
                 NSLog("FuzzyClock: migration of \(language) override failed: \(error)")
             }
         }
+        // Consume the blob: strip the legacy "overrides" key so this migration
+        // does not resurrect deleted user files on every launch.
+        if var obj = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any],
+           obj["overrides"] != nil {
+            obj["overrides"] = nil
+            if let stripped = try? JSONSerialization.data(withJSONObject: obj) {
+                UserDefaults.standard.set(stripped, forKey: defaultsKey)
+            }
+        }
     }
 }
