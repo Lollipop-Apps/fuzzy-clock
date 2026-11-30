@@ -37,7 +37,7 @@ fehlt das WWDR-G3-Zwischenzertifikat in der Kette (`security verify-cert` zeigt
 | `Model.swift` | `MinuteSlot` (minutes, template, hourRef), `LanguageConfig`, `UserConfig`. Alles Codable. |
 | `ConfigStore.swift` | Werte-Quelle ist `~/Library/Application Support/FuzzyClock/fuzzy.<lang>.json` (User-JSON schlägt Bundle-JSON; UI-Edits werden dorthin zurückgeschrieben, 5s-Live-Reload). User-Settings (Farben, Sprache) in UserDefaults. Alte Overrides-Blobs werden einmalig migriert. |
 | `StatusController.swift` | NSStatusItem, 5s-Timer, Farb-Interpolation, Menu. |
-| `SettingsView.swift` | Settings-Fenster mit 3 Tabs: Allgemein (Farben, Autostart, Sprache), Stunden (12 Wort-Felder), Minuten (12 Slots mit Radio-Buttons + Presets). |
+| `SettingsView.swift` | Settings-Fenster mit 3 Tabs: Allgemein (Farben, Autostart, Sprache), Stunden (12 Wort-Felder), Minuten (12 Slots mit Radio-Buttons + Presets). Stunden/Minuten als eigene Karten (Card/ListScroll) statt grouped Form — macOS-27-Forms ignorieren Feldbreiten (`frame` wird verschluckt, Kanten werden zackig). |
 | `Tests/…` | Lädt die ECHTEN `fuzzy.de.json`/`fuzzy.en.json` per Dateipfad — die IDEA.md-Tabelle ist direkt verifiziert. |
 
 ## Entschieden — nicht erneut aufmachen
@@ -48,6 +48,7 @@ fehlt das WWDR-G3-Zwischenzertifikat in der Kette (`security verify-cert` zeigt
 4. **Eine Sprache = eine JSON-Datei** im Bundle (`fuzzy.<lang>.json` mit `hourWords`, `slots`, `presets`). Neue Sprache = neue Datei, kein Code.
 5. **Swift 6 Strict Concurrency** aktiv (tools-version 6.2): Timer per target/selector statt @Sendable-Closure; Isolation über `@MainActor`-Klassen; Engine bewusst nicht-isoliert (pure structs).
 6. **Werte leben immer in JSON** (Thomas, 30.11.): externes User-JSON unter Application Support ist Quelle der Wahrheit, Bundle-JSON nur Auslieferung; kein UserDefaults-Override-Konzept mehr. Wort-Edits on-disk wirken ohne Rebuild (5s-Timer); `applyingProgrammatically` verhindert, dass programmatisches Setzen zurückgeschrieben wird.
+7. **Kein SwiftUI `Settings`-Scene** (30.11.): klassisches `NSApplication.main` — die Scene registrierte auf macOS 27 ein zweites (Phantom-)Settings-Fenster, das mit dem echten NSWindow konkurrierte. Test-Hooks: `--settings [--settings-tab=general|hours|minutes]` und `--render-settings=<pfad.png>` (Offscreen-Render, funktioniert auch bei gesperrtem Display).
 
 ## Grenzen / bekannte Baustellen
 

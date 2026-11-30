@@ -1,25 +1,74 @@
 import AppKit
 import SwiftUI
 
+/// Classic AppKit lifecycle — deliberately NO SwiftUI `Settings` scene:
+/// it would register a second (phantom) settings window that competes with
+/// StatusController's real NSWindow (macOS 27 shows it as an extra "general"
+/// window in the window server list).
 @main
-struct FuzzyClockApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+struct FuzzyClockApp {
+    @MainActor
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        if CommandLine.arguments.contains("--selftest") { AppDelegate.selfTest(); exit(0) }
+        AppDelegate.pendingRenderPath = Self.argumentValue("--render-settings")
+        app.setActivationPolicy(.accessory)   // menu bar only, no Dock icon
+        app.run()
+    }
 
-    var body: some Scene {
-        Settings {
-            SettingsView()
-        }
+    private static func argumentValue(_ name: String) -> String? {
+        guard let arg = CommandLine.arguments.first(where: { $0.hasPrefix(name + "=") }) else { return nil }
+        return String(arg.dropFirst(name.count + 1))
     }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: StatusController?
+    static var pendingRenderPath: String?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if CommandLine.arguments.contains("--selftest") { Self.selfTest(); exit(0) }
-        NSApp.setActivationPolicy(.accessory)   // menu bar only, no Dock icon
+        if let path = Self.pendingRenderPath {
+            // One loop pass lets SwiftUI settle layout, then draw and leave.
+            DispatchQueue.main.async {
+                Self.renderSettings(to: path)
+                exit(0)
+            }
+            return
+        }
         controller = StatusController(store: .shared)
+        if CommandLine.arguments.contains("--settings") { controller?.showSettings() }
+    }
+
+    /// Offscreen render of the settings window into a PNG (2x). Works without
+    /// a screen (locked display, CI) — draws the view tree into a bitmap rep.
+    /// Tab selectable via `--settings-tab=general|hours|minutes`.
+    static func renderSettings(to path: String) {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 480),
+            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.contentView = NSHostingView(rootView: SettingsView())
+        window.layoutIfNeeded()
+        guard let content = window.contentView else { return }
+        let scale: CGFloat = 2
+        let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: Int(content.bounds.width * scale), pixelsHigh: Int(content.bounds.height * scale),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        rep.size = content.bounds.size
+        guard let ctx = NSGraphicsContext(bitmapImageRep: rep) else { return }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = ctx
+        // Paint window chrome color first: transparent pixels would read as
+        // white in viewers and hide the real dark-mode appearance.
+        NSColor.windowBackgroundColor.setFill()
+        NSBezierPath(rect: content.bounds).fill()
+        content.displayIgnoringOpacity(content.bounds, in: ctx)
+        NSGraphicsContext.restoreGraphicsState()
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
 
     /// Proves that bundle resources and the engine work in the real runtime.

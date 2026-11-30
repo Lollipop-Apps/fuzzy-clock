@@ -16,12 +16,17 @@ final class StatusController: NSObject {
 
     private func makeSettingsWindow() -> NSWindow {
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 580, height: 460),
-            styleMask: [.titled, .closable, .miniaturizable],
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 480),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false)
         window.title = "Fuzzy Clock " + L10n.t("settings_title", store.activeLanguage)
         window.isReleasedWhenClosed = false
-        window.center()
+        // Responsive: user can resize; SwiftUI Forms reflow. Size/position persist.
+        window.contentMinSize = NSSize(width: 460, height: 360)
+        window.setFrameAutosaveName("FuzzyClockSettings")
+        if window.frameAutosaveName.isEmpty || !window.setFrameUsingName("FuzzyClockSettings") {
+            window.center()
+        }
         window.contentView = NSHostingView(rootView: SettingsView())
         return window
     }
@@ -108,9 +113,15 @@ final class StatusController: NSObject {
         localizedMenuItems = (settings, quit)
     }
 
-    @objc private func openSettings() {
+    @objc private func openSettings() { showSettings() }
+
+    /// Also reachable without a menu bar click (test hook: `FuzzyClock --settings`).
+    func showSettings() {
         NSApp.activate(ignoringOtherApps: true)
         if settingsWindow == nil { settingsWindow = makeSettingsWindow() }
         settingsWindow?.makeKeyAndOrderFront(nil)
+        // Fill the backing store even when the window can't reach the screen
+        // (locked display, CI): window captures and cacheDisplay stay valid.
+        settingsWindow?.display()
     }
 }
