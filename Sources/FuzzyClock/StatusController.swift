@@ -36,7 +36,7 @@ final class StatusController: NSObject {
         refresh()
     }
 
-    @objc private func tick() { refresh() }
+    @objc private func tick() { store.reloadIfChanged(); refresh() }
 
     func refresh() {
         // Issue #3: the language is switchable in-app, so keep window title and

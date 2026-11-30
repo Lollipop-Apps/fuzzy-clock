@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static func selfTest() {
         let langs = ConfigStore.scanLanguages()
         print("languages: \(langs)")
+        print("user dir: \(ConfigStore.userDir.path)")
         guard let de = ConfigStore.loadResource("de") else {
             print("RESOURCE LOAD FAILED: fuzzy.de.json not found in bundle")
             return

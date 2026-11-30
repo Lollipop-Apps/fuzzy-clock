@@ -91,8 +91,8 @@ final class FuzzyEngineTests: XCTestCase {
     }
 
     func testEnglish() {
-        XCTAssertEqual(FuzzyEngine.text(for: date(14, 45), config: en, calendar: cal), "quarter to Three")
-        XCTAssertEqual(FuzzyEngine.text(for: date(14, 30), config: en, calendar: cal), "half past Two")
+        XCTAssertEqual(FuzzyEngine.text(for: date(14, 45), config: en, calendar: cal), "quarter to three")
+        XCTAssertEqual(FuzzyEngine.text(for: date(14, 30), config: en, calendar: cal), "half past two")
     }
 
     func testUserEditedHourWord() {

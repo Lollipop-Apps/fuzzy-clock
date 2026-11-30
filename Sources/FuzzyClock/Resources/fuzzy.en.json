@@ -1,6 +1,6 @@
 {
   "language": "en",
-  "hourWords": ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"],
+  "hourWords": ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"],
   "slots": [
     { "minutes": 0,  "template": "%s o'clock",         "hourRef": "current" },
     { "minutes": 5,  "template": "five past %s",       "hourRef": "current" },
