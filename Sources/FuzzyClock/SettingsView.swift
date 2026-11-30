@@ -3,19 +3,24 @@ import AppKit
 import ServiceManagement
 
 struct SettingsView: View {
+    @ObservedObject private var store = ConfigStore.shared
+
     var body: some View {
         TabView {
             GeneralTab()
-                .tabItem { Label("Allgemein", systemImage: "gearshape") }
+                .tabItem { Label(L10n.t("tab_general", store.activeLanguage), systemImage: "gearshape") }
             HoursTab()
-                .tabItem { Label("Stunden", systemImage: "1.circle") }
+                .tabItem { Label(L10n.t("tab_hours", store.activeLanguage), systemImage: "1.circle") }
             MinutesTab()
-                .tabItem { Label("Minuten", systemImage: "5.circle") }
+                .tabItem { Label(L10n.t("tab_minutes", store.activeLanguage), systemImage: "5.circle") }
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
+
+/// Issue #3: text fields take ~half the window width, not the full row.
+private let fieldMaxWidth: CGFloat = 270
 
 // MARK: - Allgemein
 
@@ -23,25 +28,27 @@ private struct GeneralTab: View {
     @ObservedObject private var store = ConfigStore.shared
     @State private var autostartError: String?
 
+    private var lang: String { store.activeLanguage }
+
     private var autostartAvailable: Bool {
         Bundle.main.bundleURL.pathExtension == "app"
     }
 
     var body: some View {
         Form {
-            Picker("Sprache", selection: languageBinding) {
-                Text("Automatisch").tag(nil as String?)
+            Picker(L10n.t("language", lang), selection: languageBinding) {
+                Text(L10n.t("language_auto", lang)).tag(nil as String?)
                 ForEach(store.availableLanguages, id: \.self) { lang in
                     Text(lang).tag(lang as String?)
                 }
             }
 
-            ColorPicker("Farbe links (−2,5 min)", selection: colorBinding(\.colorStart), supportsOpacity: false)
-            ColorPicker("Farbe rechts (+2,5 min)", selection: colorBinding(\.colorEnd), supportsOpacity: false)
+            ColorPicker(L10n.t("color_left", lang), selection: colorBinding(\.colorStart), supportsOpacity: false)
+            ColorPicker(L10n.t("color_right", lang), selection: colorBinding(\.colorEnd), supportsOpacity: false)
 
-            Toggle("Beim Anmelden starten", isOn: autostartBinding)
+            Toggle(L10n.t("autostart", lang), isOn: autostartBinding)
             if !autostartAvailable {
-                Text("Autostart ist nur im fertigen App-Bundle verfügbar (nicht bei `swift run`).")
+                Text(L10n.t("autostart_hint", lang))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let autostartError {
@@ -100,12 +107,16 @@ private struct GeneralTab: View {
 private struct HoursTab: View {
     @ObservedObject private var store = ConfigStore.shared
 
+    private var lang: String { store.activeLanguage }
+
     var body: some View {
         Form {
-            Section("Wort für die Stunde — erscheint im Text anstelle von %s") {
+            Section(L10n.t("hours_section", lang)) {
                 ForEach(store.active.hourWords.indices, id: \.self) { i in
-                    TextField("\(i + 1) Uhr:", text: $store.active.hourWords[i])
+                    TextField(String(format: L10n.t("hour_label", lang), i + 1),
+                              text: $store.active.hourWords[i])
                         .textFieldStyle(.roundedBorder)
+                        .frame(maxWidth: fieldMaxWidth)
                 }
             }
         }
@@ -115,20 +126,42 @@ private struct HoursTab: View {
 
 // MARK: - Minuten
 
+/// Issue #3: radio pair side by side — SwiftUI's .radioGroup is vertical-only
+/// on macOS, so render the pair manually (native-looking glyph, plain button).
+private struct RadioRow: View {
+    let title: String
+    let selected: Bool
+    let select: () -> Void
+
+    var body: some View {
+        Button(action: select) {
+            HStack(spacing: 4) {
+                Image(systemName: selected ? "smallcircle.filled.circle" : "circle")
+                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                Text(title)
+                    .foregroundStyle(selected ? Color.primary : Color.secondary)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 private struct MinutesTab: View {
     @ObservedObject private var store = ConfigStore.shared
+
+    private var lang: String { store.activeLanguage }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 if !store.presetNames.isEmpty {
-                    Text("Presets:").foregroundStyle(.secondary)
+                    Text(L10n.t("presets", lang)).foregroundStyle(.secondary)
                     ForEach(store.presetNames, id: \.self) { name in
                         Button(name) { store.applyPreset(name) }
                     }
                 }
                 Spacer()
-                Button("Zurücksetzen") { store.resetLanguage() }
+                Button(L10n.t("reset", lang)) { store.resetLanguage() }
             }
 
             ScrollView {
@@ -138,14 +171,19 @@ private struct MinutesTab: View {
                             Text(String(format: ":%02d", slot.minutes))
                                 .font(.body.monospacedDigit())
                                 .frame(width: 34, alignment: .leading)
-                            TextField("Text mit %s", text: $slot.template)
+                            TextField(L10n.t("template_placeholder", lang), text: $slot.template)
                                 .textFieldStyle(.roundedBorder)
-                            Picker("Stunde", selection: $slot.hourRef) {
-                                Text("aktuelle").tag(HourRef.current)
-                                Text("nächste").tag(HourRef.next)
+                                .frame(maxWidth: fieldMaxWidth)
+                            HStack(spacing: 12) {
+                                RadioRow(title: L10n.t("hour_current", lang),
+                                         selected: slot.hourRef == .current) {
+                                    slot.hourRef = .current
+                                }
+                                RadioRow(title: L10n.t("hour_next", lang),
+                                         selected: slot.hourRef == .next) {
+                                    slot.hourRef = .next
+                                }
                             }
-                            .pickerStyle(.radioGroup)
-                            .labelsHidden()
                             .fixedSize()
                         }
                     }

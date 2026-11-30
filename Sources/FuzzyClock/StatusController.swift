@@ -10,14 +10,16 @@ final class StatusController: NSObject {
     private let item: NSStatusItem
     private var timer: Timer?
     private var lastImageKey: String = ""
-    private lazy var settingsWindow: NSWindow = makeSettingsWindow()
+    private var settingsWindow: NSWindow?
+    /// Issue #3: kept as references so refresh() can re-label them on language switch.
+    private var localizedMenuItems: (settings: NSMenuItem, quit: NSMenuItem)?
 
     private func makeSettingsWindow() -> NSWindow {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 580, height: 460),
             styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered, defer: false)
-        window.title = "Fuzzy Clock Einstellungen"
+        window.title = "Fuzzy Clock " + L10n.t("settings_title", store.activeLanguage)
         window.isReleasedWhenClosed = false
         window.center()
         window.contentView = NSHostingView(rootView: SettingsView())
@@ -37,6 +39,20 @@ final class StatusController: NSObject {
     @objc private func tick() { refresh() }
 
     func refresh() {
+        // Issue #3: the language is switchable in-app, so keep window title and
+        // status-menu labels in sync with the ACTIVE language (cheap compares).
+        let lang = store.activeLanguage
+        if let window = settingsWindow {
+            let title = "Fuzzy Clock " + L10n.t("settings_title", lang)
+            if window.title != title { window.title = title }
+        }
+        if let items = localizedMenuItems {
+            let settingsTitle = L10n.t("menu_settings", lang)
+            if items.settings.title != settingsTitle { items.settings.title = settingsTitle }
+            let quitTitle = L10n.t("menu_quit", lang)
+            if items.quit.title != quitTitle { items.quit.title = quitTitle }
+        }
+
         let now = Date()
         let text = FuzzyEngine.text(for: now, config: store.active)
         let c1 = store.user.colorStart
@@ -80,18 +96,21 @@ final class StatusController: NSObject {
         popup.view = host
         menu.addItem(popup)
         menu.addItem(.separator())
-        let settings = NSMenuItem(title: "Einstellungen…",
+        let settings = NSMenuItem(title: L10n.t("menu_settings", store.activeLanguage),
                                   action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Fuzzy Clock beenden",
-                                action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        let quit = NSMenuItem(title: L10n.t("menu_quit", store.activeLanguage),
+                              action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(quit)
         item.menu = menu
+        localizedMenuItems = (settings, quit)
     }
 
     @objc private func openSettings() {
         NSApp.activate(ignoringOtherApps: true)
-        settingsWindow.makeKeyAndOrderFront(nil)
+        if settingsWindow == nil { settingsWindow = makeSettingsWindow() }
+        settingsWindow?.makeKeyAndOrderFront(nil)
     }
 }
