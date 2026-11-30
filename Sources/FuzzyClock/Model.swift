@@ -33,7 +33,9 @@ struct LanguageConfig: Codable, Equatable {
     var presets: [String: [MinuteSlot]]? // e.g. "Ost", "West" — full slot arrays
 }
 
-/// Persisted user state: colors, autostart, language pin, per-language edits.
+/// Persisted user state: colors, language pin. Language VALUES never live
+/// here — they are JSON files (see ConfigStore); the former `overrides` blob
+/// is migrated on first launch and ignored since.
 struct UserConfig: Codable, Equatable {
     struct HexColor: Codable, Equatable {
         var red: Double
@@ -44,5 +46,4 @@ struct UserConfig: Codable, Equatable {
     var languageOverride: String? = nil
     var colorStart: HexColor = HexColor(red: 0.45, green: 0.45, blue: 0.50) // -2.5 min
     var colorEnd: HexColor = HexColor(red: 0.10, green: 0.10, blue: 0.12)   // +2.5 min
-    var overrides: [String: LanguageConfig] = [:]   // user edits per language
 }

@@ -35,7 +35,7 @@ fehlt das WWDR-G3-Zwischenzertifikat in der Kette (`security verify-cert` zeigt
 |---|---|
 | `Engine.swift` | Pure Logik: Slot-Rundung (±2,5 min, Mitternachts-Wrap), 12h, Farb-Progress 0…1, Text-Rendering. Keine AppKit-Abhängigkeit — hier wird getestet. |
 | `Model.swift` | `MinuteSlot` (minutes, template, hourRef), `LanguageConfig`, `UserConfig`. Alles Codable. |
-| `ConfigStore.swift` | Lädt `Resources/fuzzy.<lang>.json`, legt User-Edits (UserDefaults, Key `fuzzyclock.userconfig.v1`) darüber. |
+| `ConfigStore.swift` | Werte-Quelle ist `~/Library/Application Support/FuzzyClock/fuzzy.<lang>.json` (User-JSON schlägt Bundle-JSON; UI-Edits werden dorthin zurückgeschrieben, 5s-Live-Reload). User-Settings (Farben, Sprache) in UserDefaults. Alte Overrides-Blobs werden einmalig migriert. |
 | `StatusController.swift` | NSStatusItem, 5s-Timer, Farb-Interpolation, Menu. |
 | `SettingsView.swift` | Settings-Fenster mit 3 Tabs: Allgemein (Farben, Autostart, Sprache), Stunden (12 Wort-Felder), Minuten (12 Slots mit Radio-Buttons + Presets). |
 | `Tests/…` | Lädt die ECHTEN `fuzzy.de.json`/`fuzzy.en.json` per Dateipfad — die IDEA.md-Tabelle ist direkt verifiziert. |
@@ -47,10 +47,11 @@ fehlt das WWDR-G3-Zwischenzertifikat in der Kette (`security verify-cert` zeigt
 3. **NSStatusItem statt MenuBarExtra**: MenuBarExtra rendert sein Label als Template-Image → eigene Farben gehen verloren. Der Farbverlauf ist Kernfeature, daher AppKit-StatusItem mit `attributedTitle`.
 4. **Eine Sprache = eine JSON-Datei** im Bundle (`fuzzy.<lang>.json` mit `hourWords`, `slots`, `presets`). Neue Sprache = neue Datei, kein Code.
 5. **Swift 6 Strict Concurrency** aktiv (tools-version 6.2): Timer per target/selector statt @Sendable-Closure; Isolation über `@MainActor`-Klassen; Engine bewusst nicht-isoliert (pure structs).
+6. **Werte leben immer in JSON** (Thomas, 30.11.): externes User-JSON unter Application Support ist Quelle der Wahrheit, Bundle-JSON nur Auslieferung; kein UserDefaults-Override-Konzept mehr. Wort-Edits on-disk wirken ohne Rebuild (5s-Timer); `applyingProgrammatically` verhindert, dass programmatisches Setzen zurückgeschrieben wird.
 
 ## Grenzen / bekannte Baustellen
 
 - **Autostart (`SMAppService`)**: funktioniert aus dem echten Bundle via `./make-app.sh` (Bundle-ID stabil halten — SMAppService keyt den Login-Item darauf). Bei `swift run` zeigt der Settings-Tab weiter nur den Hinweis.
 - Settings-Fenster ist ein echtes `NSWindow` mit `NSHostingView` (Statusmenu → "Einstellungen…"). Kein `showSettingsWindow:`-Selector-Hack mehr — der war auf neueren macOS-Versionen tot und das Fenster blieb unsichtbar.
 - Ressourcen-Lookup sucht bewusst drei Bundle-Kandidaten (Bundle.module + `FuzzyClock_FuzzyClock.bundle` neben dem Executable + in `Contents/Resources` des echten .app) und zwei Ebenen (Bundle-Root + `Resources/`-Unterordner), weil `.copy("Resources")` die Dateien nach `Contents/Resources/Resources/` nestet. `FuzzyClock --selftest` verifiziert das in Sekunden.
-- `UserConfig.overrides` speichert pro Sprache die volle Config; Löschen eines Overrides = „Zurücksetzen"-Button.
+- `UserConfig` (UserDefaults) enthält nur noch Farben + Sprachpin; der alte `overrides`-Blob wird beim ersten Start in User-JSONs migriert und danach ignoriert.
