@@ -18,7 +18,7 @@ APP="FuzzyClock"
 BUNDLE_ID="de.lollipop-apps.fuzzyclock"   # Domain lollipop-apps.de am 30.11. bei INWX registriert; stabil halten: SMAppService keyt den Autostart darauf
 OUT="dist/${APP}.app"
 RES_BUNDLE="${APP}_${APP}.bundle"           # SwiftPM-Namen für .copy("Resources") nicht ändern
-SHORT_VERSION="0.3.0"   # Release-Historie: 0.2.0 war ein manuelles Vorab-Release (28.11.)
+SHORT_VERSION="0.3.1"   # Release-Historie: 0.2.0 war ein manuelles Vorab-Release (28.11.)
 BUILD_NUMBER="$(git rev-list --count HEAD 2>/dev/null || date +%Y%m%d%H%M)"
 
 echo "==> swift build -c release"
