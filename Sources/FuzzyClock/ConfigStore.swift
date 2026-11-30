@@ -90,9 +90,16 @@ final class ConfigStore: ObservableObject {
         (active.presets?.keys.sorted()) ?? []
     }
 
+    /// True while CODE assigns `active` (language switch, reset). Without it the
+    /// didSet snapshot would pin every pristine resource file as a user override
+    /// — freezing the shipped JSON forever and breaking "Zurücksetzen".
+    private var applyingProgrammatically = false
+
     func setLanguage(_ language: String) {
         user.languageOverride = language
+        applyingProgrammatically = true
         active = user.overrides[language] ?? Self.loadResource(language) ?? active
+        applyingProgrammatically = false
     }
 
     func applyPreset(_ name: String) {
@@ -103,10 +110,13 @@ final class ConfigStore: ObservableObject {
     /// Drop user edits for the active language, fall back to the resource file.
     func resetLanguage() {
         user.overrides[active.language] = nil
+        applyingProgrammatically = true
         active = Self.loadResource(active.language) ?? active
+        applyingProgrammatically = false
     }
 
     private func publishActive() {
+        guard !applyingProgrammatically else { return }
         user.overrides[active.language] = active
     }
 
