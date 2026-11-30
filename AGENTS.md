@@ -19,6 +19,22 @@ xcrun swift run          # erscheint in der Menüleiste, kein Dock-Icon
 
 In Xcode: `Package.swift` öffnen (kein .xcodeproj nötig), Schema FuzzyClock, ⌘R.
 
+## Style (Pflicht, 30.11.)
+
+Code folgt dem [Google Swift Style Guide](https://google.github.io/swift/)
+(2-Space-Indentation, 100 Zeichen, Trailing Commas, `///`-Docs).
+Offizielles Werkzeug ist `swift-format` aus der Xcode-Toolchain; Config liegt als
+`.swift-format` im Repo-Root. Vor jedem Commit:
+
+```bash
+xcrun swift-format --recursive --in-place --configuration .swift-format Sources Tests
+```
+
+**Doku-first-Doktrin:** vor jeder Implementierung die relevante Apple-Doku-Seite
+(developer.apple.com/documentation/…) lesen — Doku ist Wahrheit, Verhalten wird nicht
+erraten (bes. SwiftUI, plattformspezifisch). Force-Unwraps nur mit
+Invarianten-Kommentar. Details + verifizierte SwiftUI-Fallen: Skill `swift-style`.
+
 Release-/Produktions-Bundle: `./make-app.sh` (optional `--run`) → `dist/FuzzyClock.app`
 (LSUIElement, `Info.plist` mit Bundle-ID `dev.360performance.fuzzyclock`, inside-out
 codesign, `--selftest`-Smoke-Test aus dem Bundle). Signier-Identität wird automatisch
