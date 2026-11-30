@@ -135,6 +135,12 @@ final class ConfigStore: ObservableObject {
 
     func setLanguage(_ language: String) {
         user.languageOverride = language
+        applyLanguage(language)
+    }
+
+    /// Switch the active config WITHOUT touching the user's language pin.
+    /// Used for the "auto" resolution, which must not persist as a pin.
+    func applyLanguage(_ language: String) {
         applyingProgrammatically = true
         active = Self.loadResource(language) ?? active
         applyingProgrammatically = false
