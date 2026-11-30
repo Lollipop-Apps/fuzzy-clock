@@ -54,8 +54,23 @@ private struct GeneralTab: View {
             if let autostartError {
                 Text(autostartError).font(.caption).foregroundStyle(.red)
             }
+
+            Section {
+                Toggle(L10n.t("system_clock_dial", lang), isOn: dialBinding)
+                Button(L10n.t("system_clock_open_settings", lang)) { SystemClock.openClockSettings() }
+            } header: {
+                Text(L10n.t("system_clock_section", lang))
+            } footer: {
+                Text(L10n.t("system_clock_info", lang))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
+    }
+
+    private var dialBinding: Binding<Bool> {
+        Binding(get: { SystemClock.isDialMode },
+                set: { SystemClock.setDialMode($0) })
     }
 
     private var languageBinding: Binding<String?> {
