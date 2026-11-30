@@ -17,6 +17,7 @@ struct FuzzyClockApp {
       exit(0)
     }
     AppDelegate.pendingRenderPath = Self.argumentValue("--render-settings")
+    AppDelegate.pendingIconProbePath = Self.argumentValue("--icon-probe")
     app.setActivationPolicy(.accessory)  // menu bar only, no Dock icon
     app.run()
   }
@@ -33,8 +34,14 @@ struct FuzzyClockApp {
 final class AppDelegate: NSObject, NSApplicationDelegate {
   private var controller: StatusController?
   static var pendingRenderPath: String?
+  static var pendingIconProbePath: String?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    if let path = Self.pendingIconProbePath {
+      // Render the bundle icon from Assets.car in both luminosity variants.
+      Self.renderIconProbe(to: path)
+      exit(0)
+    }
     if let path = Self.pendingRenderPath {
       // One loop pass lets SwiftUI settle layout, then draw and leave.
       DispatchQueue.main.async {
@@ -77,6 +84,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     content.displayIgnoringOpacity(content.bounds, in: ctx)
     NSGraphicsContext.restoreGraphicsState()
     try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+  }
+
+  /// Test hook: rendert das Bundle-App-Icon (aus Assets.car) je einmal im
+  /// Aqua- und im DarkAqua-Kontext in eine PNG — beweist, dass beide
+  /// Luminosity-Varianten ausgeliefert werden und das System wählt.
+  static func renderIconProbe(to path: String) {
+    // NSImage.applicationIconName wuerde ueber CFBundleIconFile aufs
+    // Appearance-blinde .icns fallen — der car-Pfad laeuft ueber den Namen.
+    guard
+      let icon = NSImage(named: NSImage.Name("AppIcon"))
+        ?? NSImage(named: NSImage.applicationIconName)
+    else {
+      print("icon probe: kein App-Icon im Bundle")
+      return
+    }
+    let side: CGFloat = 256
+    let pad: CGFloat = 16
+    let scale: CGFloat = 2
+    let logicalW = side * 2 + pad * 3
+    let logicalH = side + pad * 2
+    guard
+      let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: Int(logicalW * scale), pixelsHigh: Int(logicalH * scale),
+        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+    else { return }
+    rep.size = NSSize(width: logicalW, height: logicalH)
+    guard let ctx = NSGraphicsContext(bitmapImageRep: rep) else { return }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = ctx
+    let variants: [(NSAppearance.Name, CGFloat, NSColor)] = [
+      (.aqua, pad, NSColor(white: 0.92, alpha: 1)),
+      (.darkAqua, pad * 2 + side, NSColor(white: 0.12, alpha: 1)),
+    ]
+    for (name, x, bg) in variants {
+      guard let appearance = NSAppearance(named: name) else { continue }
+      appearance.performAsCurrentDrawingAppearance {
+        bg.setFill()
+        NSBezierPath(
+          rect: NSRect(x: x - pad, y: 0, width: side + pad * 2, height: logicalH)
+        ).fill()
+        icon.draw(in: NSRect(x: x, y: pad, width: side, height: side))
+      }
+    }
+    NSGraphicsContext.restoreGraphicsState()
+    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+    print("icon probe geschrieben: \(path)")
   }
 
   /// Proves that bundle resources and the engine work in the real runtime.

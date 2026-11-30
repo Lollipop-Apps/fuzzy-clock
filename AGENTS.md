@@ -45,6 +45,17 @@ fehlt das WWDR-G3-Zwischenzertifikat in der Kette (`security verify-cert` zeigt
 `CSSMERR_TP_NOT_TRUSTED`) — lösen mit Download von apple.com/certificateauthority/
 (AppleWWDRCAG3.cer) und `security add-certificates -k ~/Library/Keychains/login.keychain-db`.
 
+Icon-Pipeline: `Icon/AppIcon.icon` (Icon-Composer-Doku: Face- + Background-Layer,
+je hell/dark über `image-name-specializations`) kompiliert `actool` zu `Assets.car`
+— macOS 26+ wählt daraus die Appearance-Variante; `Icon/icns/*.png` gehen per
+`iconutil` als `AppIcon.icns`-Fallback für < 26 mit ins Bundle. Der Build bricht ab,
+wenn keine Dark-Rendition im car steckt. Zwei aktenkundige actool-Fallen: ein
+festes `image-name` am Layer lässt die Specializations komplett fallen (nur
+Spezialisierungs-Liste ohne Basis-Key verwenden), und Layer werden front→back
+gerendert (Hinten zuerst falsch herum = unsichtbare Face). Generator der Face-PNGs:
+`Icon/make_icon_layers.swift`; Beweis-Hook: `FuzzyClock --icon-probe=<pfad.png>`
+rendert beide Varianten aus dem car.
+
 ## Architektur
 
 | Datei | Job |
@@ -64,7 +75,9 @@ fehlt das WWDR-G3-Zwischenzertifikat in der Kette (`security verify-cert` zeigt
 4. **Eine Sprache = eine JSON-Datei** im Bundle (`fuzzy.<lang>.json` mit `hourWords`, `slots`, `presets`). Neue Sprache = neue Datei, kein Code.
 5. **Swift 6 Strict Concurrency** aktiv (tools-version 6.2): Timer per target/selector statt @Sendable-Closure; Isolation über `@MainActor`-Klassen; Engine bewusst nicht-isoliert (pure structs).
 6. **Werte leben immer in JSON** (Thomas, 30.11.): externes User-JSON unter Application Support ist Quelle der Wahrheit, Bundle-JSON nur Auslieferung; kein UserDefaults-Override-Konzept mehr. Wort-Edits on-disk wirken ohne Rebuild (5s-Timer); `applyingProgrammatically` verhindert, dass programmatisches Setzen zurückgeschrieben wird.
-7. **Kein SwiftUI `Settings`-Scene** (30.11.): klassisches `NSApplication.main` — die Scene registrierte auf macOS 27 ein zweites (Phantom-)Settings-Fenster, das mit dem echten NSWindow konkurrierte. Test-Hooks: `--settings [--settings-tab=general|hours|minutes]` und `--render-settings=<pfad.png>` (Offscreen-Render, funktioniert auch bei gesperrtem Display).
+7. **Kein SwiftUI `Settings`-Scene** (30.11.): klassisches `NSApplication.main` — die Scene registrierte auf macOS 27 ein zweites (Phantom-)Settings-Fenster, das mit dem echten NSWindow konkurrierte. Test-Hooks: `--settings [--settings-tab=general|hours|minutes]`,
+`--render-settings=<pfad.png>` (Offscreen-Render, funktioniert auch bei gesperrtem
+Display) und `--icon-probe=<pfad.png>` (beide Icon-Appearance-Varianten aus dem car).
 
 ## Grenzen / bekannte Baustellen
 
