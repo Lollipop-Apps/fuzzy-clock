@@ -26,10 +26,16 @@ final class FuzzyEngineTests: XCTestCase {
     return try JSONDecoder().decode(LanguageConfig.self, from: Data(contentsOf: url))
   }
 
-  private var deWest: LanguageConfig { try! load("de") }
+  /// Auslieferungszustand ist die Ost-Variante (Thomas, 06.12.).
+  private var deDefault: LanguageConfig { try! load("de") }
   private var deOst: LanguageConfig {
     var c = try! load("de")
     c.slots = c.presets?["Ost"] ?? c.slots
+    return c
+  }
+  private var deWest: LanguageConfig {
+    var c = try! load("de")
+    c.slots = c.presets?["West"] ?? c.slots
     return c
   }
   private var en: LanguageConfig { try! load("en") }
@@ -68,8 +74,9 @@ final class FuzzyEngineTests: XCTestCase {
   func testWestTexts() {
     XCTAssertEqual(FuzzyEngine.text(for: date(20, 0), config: deWest, calendar: cal), "Acht Uhr")
     XCTAssertEqual(FuzzyEngine.text(for: date(20, 5), config: deWest, calendar: cal), "5 nach Acht")
+    // IDEA.md West-Spalte: "Kurz nach Acht" gehoert in den Westen, und zwar auf :10.
     XCTAssertEqual(
-      FuzzyEngine.text(for: date(20, 10), config: deWest, calendar: cal), "10 nach Acht")
+      FuzzyEngine.text(for: date(20, 10), config: deWest, calendar: cal), "Kurz nach Acht")
     XCTAssertEqual(
       FuzzyEngine.text(for: date(20, 15), config: deWest, calendar: cal), "Viertel nach Acht")
     XCTAssertEqual(
@@ -92,11 +99,24 @@ final class FuzzyEngineTests: XCTestCase {
 
   func testOstTexts() {
     XCTAssertEqual(
+      FuzzyEngine.text(for: date(20, 5), config: deOst, calendar: cal), "Kurz nach Acht")
+    XCTAssertEqual(
       FuzzyEngine.text(for: date(20, 15), config: deOst, calendar: cal), "Viertel Neun")
     XCTAssertEqual(
       FuzzyEngine.text(for: date(20, 45), config: deOst, calendar: cal), "Dreiviertel Neun")
-    // Identical to West outside the 15/45 pair:
+    // Identical to West outside the 05/15/45 trio:
     XCTAssertEqual(FuzzyEngine.text(for: date(20, 30), config: deOst, calendar: cal), "Halb Neun")
+  }
+
+  /// Entschieden am 06.12.2026 (Thomas): Ost ist der Auslieferungszustand,
+  /// West nur noch Preset. Default-Slots MUESSEN dem Ost-Preset entsprechen.
+  func testOstIsShippedDefault() {
+    let c = deDefault
+    XCTAssertEqual(c.slots, c.presets?["Ost"])
+    XCTAssertEqual(FuzzyEngine.text(for: date(20, 5), config: c, calendar: cal), "Kurz nach Acht")
+    XCTAssertEqual(FuzzyEngine.text(for: date(20, 15), config: c, calendar: cal), "Viertel Neun")
+    XCTAssertEqual(
+      FuzzyEngine.text(for: date(20, 45), config: c, calendar: cal), "Dreiviertel Neun")
   }
 
   func testMidnightReadsTwelve() {
