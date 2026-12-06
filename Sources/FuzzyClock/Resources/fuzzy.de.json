@@ -19,7 +19,7 @@
     "West": [
       { "minutes": 0,  "template": "%s Uhr",            "hourRef": "current" },
       { "minutes": 5,  "template": "5 nach %s",         "hourRef": "current" },
-      { "minutes": 10, "template": "10 nach %s",        "hourRef": "current" },
+      { "minutes": 10, "template": "Kurz nach %s",      "hourRef": "current" },
       { "minutes": 15, "template": "Viertel nach %s",   "hourRef": "current" },
       { "minutes": 20, "template": "10 vor halb %s",    "hourRef": "next" },
       { "minutes": 25, "template": "Kurz vor halb %s",  "hourRef": "next" },

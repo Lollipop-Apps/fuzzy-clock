@@ -74,8 +74,9 @@ final class FuzzyEngineTests: XCTestCase {
   func testWestTexts() {
     XCTAssertEqual(FuzzyEngine.text(for: date(20, 0), config: deWest, calendar: cal), "Acht Uhr")
     XCTAssertEqual(FuzzyEngine.text(for: date(20, 5), config: deWest, calendar: cal), "5 nach Acht")
+    // IDEA.md West-Spalte: "Kurz nach Acht" gehoert in den Westen, und zwar auf :10.
     XCTAssertEqual(
-      FuzzyEngine.text(for: date(20, 10), config: deWest, calendar: cal), "10 nach Acht")
+      FuzzyEngine.text(for: date(20, 10), config: deWest, calendar: cal), "Kurz nach Acht")
     XCTAssertEqual(
       FuzzyEngine.text(for: date(20, 15), config: deWest, calendar: cal), "Viertel nach Acht")
     XCTAssertEqual(

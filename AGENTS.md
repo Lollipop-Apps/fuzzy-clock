@@ -78,7 +78,7 @@ rendert beide Varianten aus dem car.
 7. **Kein SwiftUI `Settings`-Scene** (30.11.): klassisches `NSApplication.main` — die Scene registrierte auf macOS 27 ein zweites (Phantom-)Settings-Fenster, das mit dem echten NSWindow konkurrierte. Test-Hooks: `--settings [--settings-tab=general|hours|minutes]`,
 `--render-settings=<pfad.png>` (Offscreen-Render, funktioniert auch bei gesperrtem
 Display) und `--icon-probe=<pfad.png>` (beide Icon-Appearance-Varianten aus dem car).
-8. **Ost ist Auslieferungsstandard** (Thomas, 06.12.): Default-`slots` in `fuzzy.de.json` = Ost-Variante (Slot 5 „Kurz nach %s", 15 „Viertel %s", 45 „Dreiviertel %s", jeweils `next`). West nur noch Preset. Der Test `testOstIsShippedDefault` erzwingt Default == Ost-Preset.
+8. **Ost ist Auslieferungsstandard** (Thomas, 06.12.): Default-`slots` in `fuzzy.de.json` = Ost-Variante (Slot 5 „Kurz nach %s", 15 „Viertel %s", 45 „Dreiviertel %s", jeweils `next`). West nur noch Preset. Der Test `testOstIsShippedDefault` erzwingt Default == Ost-Preset. West-Preset Slot 10 = „Kurz nach %s" (IDEA.md-West-Spalte: „Kurz nach Acht" gehört auf :10, nicht auf :05).
 
 ## Grenzen / bekannte Baustellen
 
