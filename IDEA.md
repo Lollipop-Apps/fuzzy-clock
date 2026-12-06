@@ -6,13 +6,13 @@ Ich möchte in MacOS in der Menüleiste die Uhrzeit in einem Fuzzy Format aka Te
 
 Die Stunde wird im 12h Format angezeigt. Minuten werden folgendermaßen angezeigt. Im Deutschen werden Uhrzeiten in 2 verschiedenen Arten angezeigt, je nach Region, Ost oder West.
 
-Es muss eine Resourcendatei für jede beliebige Sprache definieren, in der der Text für die Minuten oder eine beliebige Stunde definiert werden kann.
+Es muss eine Resourcendatei für jede beliebige Sprache definieren, in der der Text für die Minuten oder eine beliebige Stunde definiert werden kann. Ost ist der Auslieferungszustand; West ist als Preset umschaltbar (Thomas, 06.12.2026).
 
 | Uhrzeit | Ost | West |
 -------------------------------
 
 | 08:00 | Acht Uhr | Acht Uhr
-| 08:05 | 5 nach Acht | 5 nach Acht
+| 08:05 | Kurz nach Acht | 5 nach Acht
 | 08:10 | 10 nach Acht | Kurz nach Acht
 | 08:15 | Viertel Neun | Viertel nach Acht
 | 08:20 | 10 vor halb Neun | 10 vor halb Neun

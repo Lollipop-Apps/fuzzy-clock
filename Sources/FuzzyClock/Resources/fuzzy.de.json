@@ -3,15 +3,15 @@
   "hourWords": ["Eins", "Zwei", "Drei", "Vier", "Fünf", "Sechs", "Sieben", "Acht", "Neun", "Zehn", "Elf", "Zwölf"],
   "slots": [
     { "minutes": 0,  "template": "%s Uhr",            "hourRef": "current" },
-    { "minutes": 5,  "template": "5 nach %s",         "hourRef": "current" },
+    { "minutes": 5,  "template": "Kurz nach %s",      "hourRef": "current" },
     { "minutes": 10, "template": "10 nach %s",        "hourRef": "current" },
-    { "minutes": 15, "template": "Viertel nach %s",   "hourRef": "current" },
+    { "minutes": 15, "template": "Viertel %s",        "hourRef": "next" },
     { "minutes": 20, "template": "10 vor halb %s",    "hourRef": "next" },
     { "minutes": 25, "template": "Kurz vor halb %s",  "hourRef": "next" },
     { "minutes": 30, "template": "Halb %s",           "hourRef": "next" },
     { "minutes": 35, "template": "Kurz nach halb %s", "hourRef": "next" },
     { "minutes": 40, "template": "10 nach halb %s",   "hourRef": "next" },
-    { "minutes": 45, "template": "Viertel vor %s",    "hourRef": "next" },
+    { "minutes": 45, "template": "Dreiviertel %s",    "hourRef": "next" },
     { "minutes": 50, "template": "10 vor %s",         "hourRef": "next" },
     { "minutes": 55, "template": "Kurz vor %s",       "hourRef": "next" }
   ],
@@ -32,7 +32,7 @@
     ],
     "Ost": [
       { "minutes": 0,  "template": "%s Uhr",            "hourRef": "current" },
-      { "minutes": 5,  "template": "5 nach %s",         "hourRef": "current" },
+      { "minutes": 5,  "template": "Kurz nach %s",      "hourRef": "current" },
       { "minutes": 10, "template": "10 nach %s",        "hourRef": "current" },
       { "minutes": 15, "template": "Viertel %s",        "hourRef": "next" },
       { "minutes": 20, "template": "10 vor halb %s",    "hourRef": "next" },
