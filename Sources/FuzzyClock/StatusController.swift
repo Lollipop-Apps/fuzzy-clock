@@ -5,12 +5,15 @@ import SwiftUI
 /// NSStatusItem is used (not MenuBarExtra) because MenuBarExtra renders its
 /// label as a template image — custom colors would be lost.
 @MainActor
-final class StatusController: NSObject {
+final class StatusController: NSObject, NSMenuDelegate {
   private let store: ConfigStore
   private let item: NSStatusItem
   private var timer: Timer?
   private var lastImageKey: String = ""
   private var settingsWindow: NSWindow?
+  /// View item of the calendar popup — rebuilt on every menu open so the
+  /// first frame shows the current time (see menuNeedsUpdate).
+  private var popupItem: NSMenuItem?
   /// Issue #3: kept as references so refresh() can re-label them on language switch.
   private var localizedMenuItems: (settings: NSMenuItem, quit: NSMenuItem)?
 
@@ -126,6 +129,7 @@ final class StatusController: NSObject {
     let host = NSHostingView(rootView: CalendarPopupView())
     host.frame = NSRect(origin: .zero, size: host.fittingSize)
     popup.view = host
+    popupItem = popup
     menu.addItem(popup)
     menu.addItem(.separator())
     let settings = NSMenuItem(
@@ -139,7 +143,21 @@ final class StatusController: NSObject {
       action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     menu.addItem(quit)
     item.menu = menu
+    menu.delegate = self
     localizedMenuItems = (settings, quit)
+  }
+
+  // MARK: - NSMenuDelegate
+
+  /// Called before every menu open: rebuild the calendar host view so its
+  /// FIRST frame carries the current time. The view is created once at launch
+  /// and SwiftUI only re-renders it on TimelineView ticks — without the
+  /// rebuild the open menu shows the last pre-open frame for up to a second.
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    guard let popupItem else { return }
+    let host = NSHostingView(rootView: CalendarPopupView())
+    host.frame = NSRect(origin: .zero, size: host.fittingSize)
+    popupItem.view = host
   }
 
   @objc private func openSettings() { showSettings() }
