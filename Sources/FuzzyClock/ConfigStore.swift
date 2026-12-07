@@ -67,33 +67,11 @@ final class ConfigStore: ObservableObject {
     return config
   }
 
-  /// Bundle candidates: SPM's Bundle.module, the resource bundle next to the
-  /// executable (covers the standalone .build/debug copy and ad-hoc runs),
-  /// and the one inside a real .app's Contents/Resources (see make-app.sh).
-  nonisolated private static var searchBundles: [Bundle] {
-    var candidates: [URL] = []
-    if let exe = Bundle.main.executableURL {
-      candidates.append(
-        exe.deletingLastPathComponent()
-          .appendingPathComponent("FuzzyClock_FuzzyClock.bundle"))
-    }
-    if let res = Bundle.main.resourceURL {
-      candidates.append(
-        res
-          .appendingPathComponent("FuzzyClock_FuzzyClock.bundle"))
-    }
-    var bundles: [Bundle] = [.module]
-    for candidate in candidates where FileManager.default.fileExists(atPath: candidate.path) {
-      if let b = Bundle(url: candidate) {
-        bundles.append(b)
-      }
-    }
-    return bundles
-  }
+  /// Bundle search order and nesting levels live in AppResources (shared
+  /// with the Support QR lookup, Issue #24).
+  nonisolated private static var searchBundles: [Bundle] { AppResources.searchBundles }
 
-  /// `.copy("Resources")` nests one level deep (Contents/Resources/Resources/),
-  /// so every lookup checks the bundle root AND the "Resources" subdirectory.
-  nonisolated private static let subdirectories: [String?] = [nil, "Resources"]
+  nonisolated private static var subdirectories: [String?] { AppResources.subdirectories }
 
   nonisolated private static func loadBundleResource(_ language: String) -> LanguageConfig? {
     for bundle in searchBundles {

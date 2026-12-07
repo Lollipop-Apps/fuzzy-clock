@@ -17,6 +17,7 @@ struct FuzzyClockApp {
       exit(0)
     }
     AppDelegate.pendingRenderPath = Self.argumentValue("--render-settings")
+    AppDelegate.pendingRenderPopupPath = Self.argumentValue("--render-popup")
     AppDelegate.pendingIconProbePath = Self.argumentValue("--icon-probe")
     app.setActivationPolicy(.accessory)  // menu bar only, no Dock icon
     app.run()
@@ -34,6 +35,7 @@ struct FuzzyClockApp {
 final class AppDelegate: NSObject, NSApplicationDelegate {
   private var controller: StatusController?
   static var pendingRenderPath: String?
+  static var pendingRenderPopupPath: String?
   static var pendingIconProbePath: String?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -41,6 +43,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
       // Render the bundle icon from Assets.car in both luminosity variants.
       Self.renderIconProbe(to: path)
       exit(0)
+    }
+    if let path = Self.pendingRenderPopupPath {
+      // Issue #24 hook: the popup lives in a menu — this renders it headless.
+      DispatchQueue.main.async {
+        Self.renderPopup(to: path)
+        exit(0)
+      }
+      return
     }
     if let path = Self.pendingRenderPath {
       // One loop pass lets SwiftUI settle layout, then draw and leave.
@@ -56,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   /// Offscreen render of the settings window into a PNG (2x). Works without
   /// a screen (locked display, CI) — draws the view tree into a bitmap rep.
-  /// Tab selectable via `--settings-tab=general|hours|minutes`.
+  /// Tab selectable via `--settings-tab=general|hours|minutes|support`.
   static func renderSettings(to path: String) {
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 800, height: 560),
@@ -64,6 +74,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     window.contentView = NSHostingView(rootView: SettingsView())
     window.layoutIfNeeded()
     guard let content = window.contentView else { return }
+    renderOffscreen(content, to: path)
+  }
+
+  /// Test hook (Issue #24): the calendar popup only exists while the menu is
+  /// open — this renders it headless at its natural size, SupportFooter incl.
+  static func renderPopup(to path: String) {
+    let host = NSHostingView(rootView: CalendarPopupView())
+    host.frame = NSRect(origin: .zero, size: host.fittingSize)
+    renderOffscreen(host, to: path)
+  }
+
+  /// Shared offscreen draw at 2x. Paints the window background color first:
+  /// transparent pixels would read as white in viewers and hide the real
+  /// dark-mode appearance.
+  private static func renderOffscreen(_ content: NSView, to path: String) {
     let scale: CGFloat = 2
     guard
       let rep = NSBitmapImageRep(
@@ -77,8 +102,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     guard let ctx = NSGraphicsContext(bitmapImageRep: rep) else { return }
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = ctx
-    // Paint window chrome color first: transparent pixels would read as
-    // white in viewers and hide the real dark-mode appearance.
     NSColor.windowBackgroundColor.setFill()
     NSBezierPath(rect: content.bounds).fill()
     content.displayIgnoringOpacity(content.bounds, in: ctx)
@@ -145,6 +168,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     print(
       "hourWords: \(de.hourWords.count), slots: \(de.slots.count), presets: \(de.presets?.keys.sorted() ?? [])"
+    )
+    // Issue #24: prove the Support QR shipped inside THIS bundle layout.
+    print(
+      "support qr: \(AppResources.url(resource: "bmc_qr", ext: "png") != nil ? "found" : "MISSING")"
     )
     let cal = Calendar(identifier: .gregorian)
     // Sicher: literale, valide Datums-Komponenten können nicht zu nil führen.
