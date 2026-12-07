@@ -6,7 +6,11 @@ import SwiftUI
 struct CalendarPopupView: View {
   var body: some View {
     // 1-s ticks keep the seconds display (and the rare month rollover) live.
-    TimelineView(.periodic(from: .now, by: 1)) { context in
+    // The interval starts at the reference date (an exact whole second), not
+    // at .now, so ticks land on wall-clock second boundaries — with a
+    // launch-time phase the displayed second could lag up to 1 s per open.
+    TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 1)) {
+      context in
       VStack(spacing: 10) {
         Text(Self.timeFormatter.string(from: context.date))
           .font(.system(.title2, design: .monospaced).weight(.semibold))

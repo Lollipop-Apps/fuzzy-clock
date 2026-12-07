@@ -5,24 +5,30 @@ import SwiftUI
 /// NSStatusItem is used (not MenuBarExtra) because MenuBarExtra renders its
 /// label as a template image — custom colors would be lost.
 @MainActor
-final class StatusController: NSObject {
+final class StatusController: NSObject, NSMenuDelegate {
   private let store: ConfigStore
   private let item: NSStatusItem
   private var timer: Timer?
   private var lastImageKey: String = ""
   private var settingsWindow: NSWindow?
+  /// View item of the calendar popup — rebuilt on every menu open so the
+  /// first frame shows the current time (see menuNeedsUpdate).
+  private var popupItem: NSMenuItem?
   /// Issue #3: kept as references so refresh() can re-label them on language switch.
   private var localizedMenuItems: (settings: NSMenuItem, quit: NSMenuItem)?
 
   private func makeSettingsWindow() -> NSWindow {
     let window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 600, height: 480),
+      contentRect: NSRect(x: 0, y: 0, width: 780, height: 560),
       styleMask: [.titled, .closable, .miniaturizable, .resizable],
       backing: .buffered, defer: false)
-    window.title = "Fuzzy Clock " + L10n.t("settings_title", store.activeLanguage)
+    // Title sits above the narrow sidebar (~125pt between traffic lights and
+    // sidebar toggle) — "Fuzzy Clock Einstellungen" never fit there (07.12.).
+    window.title = "⚙️ Fuzzy Clock"
     window.isReleasedWhenClosed = false
-    // Responsive: user can resize; SwiftUI Forms reflow. Size/position persist.
-    window.contentMinSize = NSSize(width: 460, height: 360)
+    // Responsive: user can resize; sidebar + centered column reflow.
+    // Size/position persist.
+    window.contentMinSize = NSSize(width: 620, height: 420)
     window.setFrameAutosaveName("FuzzyClockSettings")
     if window.frameAutosaveName.isEmpty || !window.setFrameUsingName("FuzzyClockSettings") {
       window.center()
@@ -48,13 +54,10 @@ final class StatusController: NSObject {
   }
 
   func refresh() {
-    // Issue #3: the language is switchable in-app, so keep window title and
-    // status-menu labels in sync with the ACTIVE language (cheap compares).
+    // Issue #3: the language is switchable in-app, so keep status-menu labels
+    // in sync with the ACTIVE language (cheap compares). The window title is
+    // the brand name with gear glyph — language-neutral, no re-labeling.
     let lang = store.activeLanguage
-    if let window = settingsWindow {
-      let title = "Fuzzy Clock " + L10n.t("settings_title", lang)
-      if window.title != title { window.title = title }
-    }
     if let items = localizedMenuItems {
       let settingsTitle = L10n.t("menu_settings", lang)
       if items.settings.title != settingsTitle { items.settings.title = settingsTitle }
@@ -126,6 +129,7 @@ final class StatusController: NSObject {
     let host = NSHostingView(rootView: CalendarPopupView())
     host.frame = NSRect(origin: .zero, size: host.fittingSize)
     popup.view = host
+    popupItem = popup
     menu.addItem(popup)
     menu.addItem(.separator())
     let settings = NSMenuItem(
@@ -139,7 +143,21 @@ final class StatusController: NSObject {
       action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     menu.addItem(quit)
     item.menu = menu
+    menu.delegate = self
     localizedMenuItems = (settings, quit)
+  }
+
+  // MARK: - NSMenuDelegate
+
+  /// Called before every menu open: rebuild the calendar host view so its
+  /// FIRST frame carries the current time. The view is created once at launch
+  /// and SwiftUI only re-renders it on TimelineView ticks — without the
+  /// rebuild the open menu shows the last pre-open frame for up to a second.
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    guard let popupItem else { return }
+    let host = NSHostingView(rootView: CalendarPopupView())
+    host.frame = NSRect(origin: .zero, size: host.fittingSize)
+    popupItem.view = host
   }
 
   @objc private func openSettings() { showSettings() }
