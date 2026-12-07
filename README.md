@@ -11,7 +11,7 @@ Uhrzeit in der macOS-Menüleiste — aber ehrlich vage: „Kurz vor halb Neun" s
 Am einfachsten über Homebrew (Apple Silicon, macOS 14+, notarisiert):
 
 ```bash
-brew tap tmatzke1905/fuzzy-clock
+brew tap lollipop-apps/fuzzy-clock
 brew install --cask fuzzy-clock
 ```
 

@@ -1,8 +1,8 @@
 # Homebrew-Auslieferung
 
 Kanonische Quelle des Casks ist dieses Verzeichnis; der Tap
-(`homebrew-fuzzy-clock`, aktuell unter `tmatzke1905/`, Umzug nach `lollipop-apps/`
-in Vorbereitung) wird damit gespiegelt.
+`lollipop-apps/fuzzy-clock` (Repo `Lollipop-Apps/homebrew-fuzzy-clock`) wird
+damit gespiegelt.
 
 ## Datei
 
