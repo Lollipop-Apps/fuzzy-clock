@@ -59,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   /// Tab selectable via `--settings-tab=general|hours|minutes`.
   static func renderSettings(to path: String) {
     let window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 600, height: 480),
+      contentRect: NSRect(x: 0, y: 0, width: 800, height: 560),
       styleMask: [.titled, .closable], backing: .buffered, defer: false)
     window.contentView = NSHostingView(rootView: SettingsView())
     window.layoutIfNeeded()

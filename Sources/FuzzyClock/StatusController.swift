@@ -16,13 +16,16 @@ final class StatusController: NSObject {
 
   private func makeSettingsWindow() -> NSWindow {
     let window = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 600, height: 480),
+      contentRect: NSRect(x: 0, y: 0, width: 780, height: 560),
       styleMask: [.titled, .closable, .miniaturizable, .resizable],
       backing: .buffered, defer: false)
-    window.title = "Fuzzy Clock " + L10n.t("settings_title", store.activeLanguage)
+    // Title sits above the narrow sidebar (~125pt between traffic lights and
+    // sidebar toggle) — "Fuzzy Clock Einstellungen" never fit there (07.12.).
+    window.title = "⚙️ Fuzzy Clock"
     window.isReleasedWhenClosed = false
-    // Responsive: user can resize; SwiftUI Forms reflow. Size/position persist.
-    window.contentMinSize = NSSize(width: 460, height: 360)
+    // Responsive: user can resize; sidebar + centered column reflow.
+    // Size/position persist.
+    window.contentMinSize = NSSize(width: 620, height: 420)
     window.setFrameAutosaveName("FuzzyClockSettings")
     if window.frameAutosaveName.isEmpty || !window.setFrameUsingName("FuzzyClockSettings") {
       window.center()
@@ -48,13 +51,10 @@ final class StatusController: NSObject {
   }
 
   func refresh() {
-    // Issue #3: the language is switchable in-app, so keep window title and
-    // status-menu labels in sync with the ACTIVE language (cheap compares).
+    // Issue #3: the language is switchable in-app, so keep status-menu labels
+    // in sync with the ACTIVE language (cheap compares). The window title is
+    // the brand name with gear glyph — language-neutral, no re-labeling.
     let lang = store.activeLanguage
-    if let window = settingsWindow {
-      let title = "Fuzzy Clock " + L10n.t("settings_title", lang)
-      if window.title != title { window.title = title }
-    }
     if let items = localizedMenuItems {
       let settingsTitle = L10n.t("menu_settings", lang)
       if items.settings.title != settingsTitle { items.settings.title = settingsTitle }

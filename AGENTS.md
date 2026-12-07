@@ -64,7 +64,7 @@ rendert beide Varianten aus dem car.
 | `Model.swift` | `MinuteSlot` (minutes, template, hourRef), `LanguageConfig`, `UserConfig`. Alles Codable. |
 | `ConfigStore.swift` | Werte-Quelle ist `~/Library/Application Support/FuzzyClock/fuzzy.<lang>.json` (User-JSON schlägt Bundle-JSON; UI-Edits werden dorthin zurückgeschrieben, 5s-Live-Reload). User-Settings (Farben, Sprache) in UserDefaults. Alte Overrides-Blobs werden einmalig migriert. |
 | `StatusController.swift` | NSStatusItem, 5s-Timer, Farb-Interpolation, Menu. |
-| `SettingsView.swift` | Settings-Fenster mit 3 Tabs: Allgemein (Farben, Autostart, Sprache), Stunden (12 Wort-Felder), Minuten (12 Slots mit Radio-Buttons + Presets). Stunden/Minuten als eigene Karten (Card/ListScroll) statt grouped Form — macOS-27-Forms ignorieren Feldbreiten (`frame` wird verschluckt, Kanten werden zackig). |
+| `SettingsView.swift` | Settings-Fenster im System-Einstellungen-Stil (Redesign 07.12., Vorsaint-Screenshot): `NavigationSplitView` mit Sidebar-Navigation (System: Allgemein; Worttexte: Stunden, Minuten) statt Tabs, rechts mittig eine responsive Detail-Spalte (max 660pt). Allgemein (Sprache, 2 Farb-Pills, Autostart, System-Uhr), Stunden (12 Wort-Felder), Minuten (12 Slots mit 0/+1h-Toggle + Presets). Karten als eigene Primitives (Card/SettingRow) statt grouped Form — macOS-27-Forms ignorieren Feldbreiten. Farb-Pills öffnen den geteilten `NSColorPanel` per `ColorPanelController` direkt an der geklickten Pill (SwiftUI-`ColorPicker` hat keine Anker-Kontrolle). |
 | `Tests/…` | Lädt die ECHTEN `fuzzy.de.json`/`fuzzy.en.json` per Dateipfad — die IDEA.md-Tabelle ist direkt verifiziert. |
 
 ## Entschieden — nicht erneut aufmachen
@@ -79,6 +79,7 @@ rendert beide Varianten aus dem car.
 `--render-settings=<pfad.png>` (Offscreen-Render, funktioniert auch bei gesperrtem
 Display) und `--icon-probe=<pfad.png>` (beide Icon-Appearance-Varianten aus dem car).
 8. **Ost ist Auslieferungsstandard** (Thomas, 06.12.): Default-`slots` in `fuzzy.de.json` = Ost-Variante (Slot 5 „Kurz nach %s", 15 „Viertel %s", 45 „Dreiviertel %s", jeweils `next`). West nur noch Preset. Der Test `testOstIsShippedDefault` erzwingt Default == Ost-Preset. West-Preset Slot 10 = „Kurz nach %s" (IDEA.md-West-Spalte: „Kurz nach Acht" gehört auf :10, nicht auf :05).
+9. **Settings im Sidebar-Stil, Toggle statt Radio, ankerbare Farb-Pills** (Thomas, 07.12., nach Vorsaint-Screenshot): `NavigationSplitView`-Sidebar ersetzt die 3 Tabs, Detail mittig/responsiv. Die `hourRef`-Umschaltung ist ein 0/+1h-`Toggle` (ausdrücklich KEIN Schieberegler — „Wording matters"). Der Fenstertitel ist statisch „⚙️ Fuzzy Clock" (über der schmalen Sidebar ist nur ~125pt Platz; der alte lokalisierte „Fuzzy Clock Einstellungen" wurde dort mit „…" abgeschnitten). Farb-Pills öffnen `NSColorPanel` manuell geankert (nicht SwiftUI-`ColorPicker`); das Panel schließt automatisch bei Fokusverlust (Farben wirken live, es gibt nichts zu bestätigen — „Closing must be trivial"), roter Knopf/⌘W gehen weiterhin. Test-Hook `--settings-tab=` bleibt, wählt jetzt die Sidebar-Sektion.
 
 ## Grenzen / bekannte Baustellen
 
