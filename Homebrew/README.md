@@ -9,6 +9,7 @@ in Vorbereitung) wird damit gespiegelt.
 - `Casks/fuzzy-clock.rb` — der Cask. Pinned auf das jeweils notarisierte
   Release-Artefakt `FuzzyClock-<version>-macOS-arm64-notarized.zip` aus den
   GitHub-Releases dieses Repos (arm64-only, macOS 14+).
+- `tap-README.md` — wird im Tap-Repo zu `README.md` (Install + Bump-Flow).
 
 ## Nach jedem Release aktualisieren
 
