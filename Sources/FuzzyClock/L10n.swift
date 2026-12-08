@@ -41,7 +41,6 @@ enum L10n {
       "support_section": "Unterstützung",
       "support_subtitle":
         "Fuzzy Clock ist gratis, werbefrei und quelloffen. Wenn es dir gefällt, lad mich auf eine Tasse Kaffee ein.",
-      "support_teaser": "Gefällt dir Fuzzy Clock?",
       "support_bmc": "Auf Buy Me a Coffee unterstützen",
       "support_bmc_row": "Buy Me a Coffee",
       "support_email_row": "Support per E-Mail",
@@ -83,7 +82,6 @@ enum L10n {
       "support_section": "Support",
       "support_subtitle":
         "Fuzzy Clock is free, ad-free and open source. If you like it, buy me a cup of coffee.",
-      "support_teaser": "Like Fuzzy Clock?",
       "support_bmc": "Support on Buy Me a Coffee",
       "support_bmc_row": "Buy Me a Coffee",
       "support_email_row": "Support by e-mail",

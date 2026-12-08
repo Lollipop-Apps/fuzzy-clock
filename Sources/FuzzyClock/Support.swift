@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// Support section (Issue #24): Buy Me a Coffee link, support e-mail and the
-/// QR code. The QR is shown only in the settings sidebar section; the popup
-/// footer carries text and links (kept deliberately quiet).
+/// QR code. Lives only in the settings sidebar section — the calendar popup
+/// stays clean (Thomas, 08.12.: links in the popup are enough in settings).
 enum Support {
   static let email = "info@lollipop-apps.de"
   /// Sicher: literale, valide URL.
@@ -22,32 +22,5 @@ enum Support {
   static var qrImage: NSImage? {
     guard let url = AppResources.url(resource: "bmc_qr", ext: "png") else { return nil }
     return NSImage(contentsOf: url)
-  }
-}
-
-/// Compact footer for the calendar popup: teaser text plus the two links —
-/// no QR here (the scannable QR lives in the settings support section).
-/// Lives inside the disabled menu-item view — clicks land on these
-/// buttons (the item's disabled state only suppresses menu-level actions).
-struct SupportFooter: View {
-  @ObservedObject private var store = ConfigStore.shared
-
-  private var lang: String { store.activeLanguage }
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Divider()
-      VStack(alignment: .leading, spacing: 2) {
-        Text(L10n.t("support_teaser", lang))
-          .font(.caption)
-          .foregroundStyle(.secondary)
-        Button(L10n.t("support_bmc", lang)) { Support.openBuyMeACoffee() }
-          .buttonStyle(.link)
-          .font(.caption)
-        Button(Support.email) { Support.openEmail() }
-          .buttonStyle(.link)
-          .font(.caption)
-      }
-    }
   }
 }
