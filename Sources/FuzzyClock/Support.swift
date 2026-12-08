@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// Support section (Issue #24): Buy Me a Coffee link, support e-mail and the
-/// QR code — shown as the footer at the very bottom of the calendar popup and
-/// as its own section in the settings sidebar.
+/// QR code. The QR is shown only in the settings sidebar section; the popup
+/// footer carries text and links (kept deliberately quiet).
 enum Support {
   static let email = "info@lollipop-apps.de"
   /// Sicher: literale, valide URL.
@@ -25,8 +25,9 @@ enum Support {
   }
 }
 
-/// Compact footer for the calendar popup: small scannable QR plus the two
-/// links. Lives inside the disabled menu-item view — clicks land on these
+/// Compact footer for the calendar popup: teaser text plus the two links —
+/// no QR here (the scannable QR lives in the settings support section).
+/// Lives inside the disabled menu-item view — clicks land on these
 /// buttons (the item's disabled state only suppresses menu-level actions).
 struct SupportFooter: View {
   @ObservedObject private var store = ConfigStore.shared
@@ -36,25 +37,16 @@ struct SupportFooter: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       Divider()
-      HStack(alignment: .center, spacing: 10) {
-        if let qr = Support.qrImage {
-          Image(nsImage: qr)
-            .resizable()
-            .interpolation(.none)
-            .frame(width: 54, height: 54)
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        }
-        VStack(alignment: .leading, spacing: 2) {
-          Text(L10n.t("support_teaser", lang))
-            .font(.caption)
-            .foregroundStyle(.secondary)
-          Button(L10n.t("support_bmc", lang)) { Support.openBuyMeACoffee() }
-            .buttonStyle(.link)
-            .font(.caption)
-          Button(Support.email) { Support.openEmail() }
-            .buttonStyle(.link)
-            .font(.caption)
-        }
+      VStack(alignment: .leading, spacing: 2) {
+        Text(L10n.t("support_teaser", lang))
+          .font(.caption)
+          .foregroundStyle(.secondary)
+        Button(L10n.t("support_bmc", lang)) { Support.openBuyMeACoffee() }
+          .buttonStyle(.link)
+          .font(.caption)
+        Button(Support.email) { Support.openEmail() }
+          .buttonStyle(.link)
+          .font(.caption)
       }
     }
   }
