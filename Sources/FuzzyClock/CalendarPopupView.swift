@@ -15,8 +15,6 @@ struct CalendarPopupView: View {
         Text(Self.timeFormatter.string(from: context.date))
           .font(.system(.title2, design: .monospaced).weight(.semibold))
         MonthCalendar(date: context.date)
-        // Issue #24: support section at the very bottom of the popup.
-        SupportFooter()
       }
       .padding(14)
       .frame(width: 320)

@@ -78,7 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   /// Test hook (Issue #24): the calendar popup only exists while the menu is
-  /// open — this renders it headless at its natural size, SupportFooter incl.
+  /// open — this renders it headless at its natural size.
   static func renderPopup(to path: String) {
     let host = NSHostingView(rootView: CalendarPopupView())
     host.frame = NSRect(origin: .zero, size: host.fittingSize)
