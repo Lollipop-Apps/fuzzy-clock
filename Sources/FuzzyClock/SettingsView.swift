@@ -14,6 +14,7 @@ struct SettingsView: View {
     case general
     case hours
     case minutes
+    case support
   }
 
   @State private var section: SettingsSection = SettingsView.initialSection()
@@ -29,6 +30,10 @@ struct SettingsView: View {
         Section(header: Text(L10n.t("sidebar_words", lang))) {
           sidebarRow(.hours, title: L10n.t("tab_hours", lang), icon: "clock")
           sidebarRow(.minutes, title: L10n.t("tab_minutes", lang), icon: "timer")
+        }
+        // Issue #24: support is its own section, deliberately not buried in Allgemein.
+        Section {
+          sidebarRow(.support, title: L10n.t("support_section", lang), icon: "heart")
         }
       }
       .navigationSplitViewColumnWidth(min: 190, ideal: 215, max: 250)
@@ -48,6 +53,7 @@ struct SettingsView: View {
     case .general: GeneralPane()
     case .hours: HoursPane()
     case .minutes: MinutesPane()
+    case .support: SupportPane()
     }
   }
 
@@ -60,6 +66,7 @@ struct SettingsView: View {
     switch arg {
     case "hours": return .hours
     case "minutes": return .minutes
+    case "support": return .support
     default: return .general
     }
   }
@@ -515,5 +522,56 @@ private struct MinutesPane: View {
     Binding(
       get: { store.active.slots[idx].hourRef == .next },
       set: { store.active.slots[idx].hourRef = $0 ? .next : .current })
+  }
+}
+
+// MARK: - Support
+
+/// Issue #24: separate support section — Buy Me a Coffee, support e-mail and
+/// the scannable QR code. Deliberately no settings here, so nothing to
+/// persist; the pane only opens external targets.
+private struct SupportPane: View {
+  @ObservedObject private var store = ConfigStore.shared
+
+  private var lang: String { store.activeLanguage }
+
+  var body: some View {
+    Pane(
+      title: L10n.t("support_section", lang),
+      subtitle: L10n.t("support_subtitle", lang)
+    ) {
+      Card {
+        SettingRow(title: L10n.t("support_bmc_row", lang)) {
+          Button(L10n.t("support_bmc", lang)) { Support.openBuyMeACoffee() }
+        }
+        rowDivider()
+        SettingRow(title: L10n.t("support_email_row", lang)) {
+          Button(Support.email) { Support.openEmail() }
+        }
+      }
+      SectionHeader(text: L10n.t("support_qr", lang))
+      Card {
+        VStack(spacing: 12) {
+          if let qr = Support.qrImage {
+            Image(nsImage: qr)
+              .resizable()
+              .interpolation(.none)
+              .frame(width: 200, height: 200)
+              .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+          } else {
+            // Only reachable with a broken bundle — say so instead of lying empty.
+            Text(L10n.t("support_qr_missing", lang))
+              .font(.callout)
+              .foregroundStyle(.secondary)
+          }
+          Text(L10n.t("support_qr_caption", lang))
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+        }
+        .padding(.vertical, 16)
+        .frame(maxWidth: .infinity)
+      }
+    }
   }
 }
