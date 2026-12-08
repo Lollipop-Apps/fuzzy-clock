@@ -15,7 +15,7 @@ brew tap lollipop-apps/fuzzy-clock
 brew install --cask fuzzy-clock
 ```
 
-Alternativ das notarisierte Zip aus den [Releases](https://github.com/tmatzke1905/fuzzy-clock/releases) laden und `FuzzyClock.app` nach `/Applications` ziehen. Der Cask liegt unter `Homebrew/` im Repo (Details und Update-Flow: [Homebrew/README.md](Homebrew/README.md)).
+Alternativ das notarisierte Zip aus den [Releases](https://github.com/Lollipop-Apps/fuzzy-clock/releases) laden und `FuzzyClock.app` nach `/Applications` ziehen. Der Cask liegt unter `Homebrew/` im Repo (Details und Update-Flow: [Homebrew/README.md](Homebrew/README.md)).
 
 ## Bauen & Starten
 
