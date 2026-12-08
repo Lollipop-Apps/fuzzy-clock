@@ -1,6 +1,6 @@
 # Homebrew Tap: lollipop-apps/fuzzy-clock
 
-Cask for [Fuzzy Clock](https://github.com/tmatzke1905/fuzzy-clock) — the macOS menu bar
+Cask for [Fuzzy Clock](https://github.com/Lollipop-Apps/fuzzy-clock) — the macOS menu bar
 clock that shows the time honestly vague („Kurz vor halb Neun" instead of 08:33).
 
 ## Install
