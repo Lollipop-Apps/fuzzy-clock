@@ -38,6 +38,16 @@ enum L10n {
       "system_clock_open_settings": "Uhr-Optionen in den Systemeinstellungen öffnen",
       "system_clock_info":
         "Ersetzen oder ausblenden lässt sich die System-Uhr auf macOS 26+ nicht — der Schalter dazu liegt in einem geschützten Bereich, den keine App schreiben darf (verifiziert auf 27.2). Der kleinste legale Hebel: Analog-Zeiger ohne Datum, gut ⅓ der Breite, aus den Augen. Stets umkehrbar; die Menüleiste flackert kurz.",
+      "support_section": "Unterstützung",
+      "support_subtitle":
+        "Fuzzy Clock ist gratis, werbefrei und quelloffen. Wenn es dir gefällt, lad mich auf eine Tasse Kaffee ein.",
+      "support_teaser": "Gefällt dir Fuzzy Clock?",
+      "support_bmc": "Auf Buy Me a Coffee unterstützen",
+      "support_bmc_row": "Buy Me a Coffee",
+      "support_email_row": "Support per E-Mail",
+      "support_qr": "QR-Code",
+      "support_qr_caption": "Code mit dem Handy scannen — führt direkt zur Spendenseite.",
+      "support_qr_missing": "QR-Bild nicht im Bundle gefunden.",
     ],
     "en": [
       "tab_general": "General",
@@ -70,6 +80,16 @@ enum L10n {
       "system_clock_open_settings": "Open clock options in system settings",
       "system_clock_info":
         "macOS 26+ lets no app replace or hide the system clock — the switch lives in a protected area apps may not write (verified on 27.2). The smallest legal lever: an analog dial without date, roughly ⅓ the width, out of sight. Always reversible; the menu bar flickers briefly.",
+      "support_section": "Support",
+      "support_subtitle":
+        "Fuzzy Clock is free, ad-free and open source. If you like it, buy me a cup of coffee.",
+      "support_teaser": "Like Fuzzy Clock?",
+      "support_bmc": "Support on Buy Me a Coffee",
+      "support_bmc_row": "Buy Me a Coffee",
+      "support_email_row": "Support by e-mail",
+      "support_qr": "QR code",
+      "support_qr_caption": "Scan the code with your phone — it opens the donation page.",
+      "support_qr_missing": "QR image not found in bundle.",
     ],
   ]
 
