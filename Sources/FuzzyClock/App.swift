@@ -19,6 +19,7 @@ struct FuzzyClockApp {
     AppDelegate.pendingRenderPath = Self.argumentValue("--render-settings")
     AppDelegate.pendingRenderPopupPath = Self.argumentValue("--render-popup")
     AppDelegate.pendingIconProbePath = Self.argumentValue("--icon-probe")
+    AppDelegate.pendingWallpaperProbePath = Self.argumentValue("--wallpaper-probe")
     app.setActivationPolicy(.accessory)  // menu bar only, no Dock icon
     app.run()
   }
@@ -37,8 +38,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   static var pendingRenderPath: String?
   static var pendingRenderPopupPath: String?
   static var pendingIconProbePath: String?
+  static var pendingWallpaperProbePath: String?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    if let path = Self.pendingWallpaperProbePath {
+      // Test hook (11.12.): one ScreenCaptureKit strip sample of the menu bar
+      // (proves Screen Recording TCC + luminance pipeline), saves a PNG, exits.
+      Task { @MainActor in
+        guard let screen = NSScreen.main ?? NSScreen.screens.first else {
+          print("wallpaper probe: kein Screen")
+          exit(1)
+        }
+        do {
+          let img = try await Wallpaper.captureMenuBarStrip(on: screen)
+          let lum = Wallpaper.luminance(of: img)
+          let rep = NSBitmapImageRep(cgImage: img)
+          try? rep.representation(using: .png, properties: [:])?
+            .write(to: URL(fileURLWithPath: path))
+          print(
+            "wallpaper probe: screen=\(screen.localizedName) strip=\(img.width)x\(img.height)px lum=\(String(format: "%.4f", lum)) png=\(path)"
+          )
+        } catch {
+          print("wallpaper probe: FEHLER \(error.localizedDescription)")
+          print(
+            "→ Screen-Aufnahme-Berechtigung nötig: Systemeinstellungen → Datenschutz → Bildschirmaufnahme"
+          )
+        }
+        exit(0)
+      }
+      return
+    }
     if let path = Self.pendingIconProbePath {
       // Render the bundle icon from Assets.car in both luminosity variants.
       Self.renderIconProbe(to: path)
