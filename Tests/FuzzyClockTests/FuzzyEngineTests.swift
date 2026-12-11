@@ -174,4 +174,122 @@ final class FuzzyEngineTests: XCTestCase {
     XCTAssertEqual(FuzzyEngine.blend(start: cRed, system: cGrey, end: cBlue, at: -1), cRed)
     XCTAssertEqual(FuzzyEngine.blend(start: cRed, system: cGrey, end: cBlue, at: 2), cBlue)
   }
+
+  // MARK: - Pille-Kontrast (Issue #9 adaptiv, 11.12.)
+
+  private let cWhite = UserConfig.HexColor(red: 1, green: 1, blue: 1)
+  private let cBlack = UserConfig.HexColor(red: 0, green: 0, blue: 0)
+  /// Pastellrosa wie im Screenshot vom 11.12. (#F7D9EA) — der Realfall.
+  private let cPastel = UserConfig.HexColor(red: 0.969, green: 0.851, blue: 0.918)
+
+  func testRelativeLuminance() {
+    XCTAssertEqual(FuzzyEngine.relativeLuminance(cWhite), 1, accuracy: 1e-9)
+    XCTAssertEqual(FuzzyEngine.relativeLuminance(cBlack), 0, accuracy: 1e-9)
+    // Nur Rot trägt bei: Koeffizient 0.2126.
+    XCTAssertEqual(FuzzyEngine.relativeLuminance(cRed), 0.2126, accuracy: 1e-9)
+  }
+
+  func testPillAlphaScalesWithTextBrightness() {
+    XCTAssertEqual(FuzzyEngine.pillAlpha(for: cBlack), 0.12, accuracy: 1e-9)  // nur Schleier
+    XCTAssertEqual(FuzzyEngine.pillAlpha(for: cWhite), 0.8, accuracy: 1e-9)  // Obergrenze
+    // Monoton: je heller der Text, desto dunkler die Pille.
+    XCTAssertLessThan(FuzzyEngine.pillAlpha(for: cPastel), FuzzyEngine.pillAlpha(for: cWhite))
+    XCTAssertGreaterThan(FuzzyEngine.pillAlpha(for: cPastel), FuzzyEngine.pillAlpha(for: cBlack))
+  }
+
+  /// Kontrast-Nachweis auf dem worst case: weißer Desktop. Pille (schwarz,
+  /// alpha) über weißem Grund kompositieren, dann WCAG-Kontrast zum Text.
+  private func contrastOnWhite(_ text: UserConfig.HexColor) -> Double {
+    let bg = 1 - FuzzyEngine.pillAlpha(for: text)  // sRGB-Grau nach Komposition
+    let bgLum = FuzzyEngine.relativeLuminance(
+      UserConfig.HexColor(red: bg, green: bg, blue: bg))
+    let textLum = FuzzyEngine.relativeLuminance(text)
+    let (hi, lo) = textLum >= bgLum ? (textLum, bgLum) : (bgLum, textLum)
+    return (hi + 0.05) / (lo + 0.05)
+  }
+
+  func testPillGivesWhiteTextAaContrastOnWhiteDesktop() {
+    // Alte flache 0.2-Pille: nur ~2:1. Neu: WCAG AA für Fließtext.
+    XCTAssertGreaterThanOrEqual(contrastOnWhite(cWhite), 4.5)
+    XCTAssertGreaterThanOrEqual(contrastOnWhite(cPastel), 4.5)
+  }
+
+  func testPillDoesNotEatDarkTextContrast() {
+    // Dunkler Text: Pille muss schwächer sein als die alte 0.2-Regel.
+    let defaultStart = UserConfig.HexColor(red: 0.45, green: 0.45, blue: 0.50)
+    XCTAssertLessThan(FuzzyEngine.pillAlpha(for: defaultStart), 0.2)
+    XCTAssertGreaterThan(contrastOnWhite(defaultStart), 3.0)
+  }
+
+  // MARK: - Wallpaper-aware Pille (11.12.)
+
+  /// Gegenprobe wie im Engine-Code: Wallpaper als neutrales Grau seiner
+  /// Luminanz, Pille in sRGB-Raum darüber kompositiert, WCAG-Kontrast zum Text.
+  private func srgbFromLum(_ l: Double) -> Double {
+    l <= 0.0031308 ? l * 12.92 : 1.055 * pow(l, 1 / 2.4) - 0.055
+  }
+
+  private func contrast(
+    _ text: UserConfig.HexColor, _ fill: (light: Bool, alpha: Double), overWlum w: Double
+  ) -> Double {
+    let g = srgbFromLum(w)
+    let bg = g * (1 - fill.alpha) + (fill.light ? 1 : 0) * fill.alpha
+    let bgLum = FuzzyEngine.relativeLuminance(UserConfig.HexColor(red: bg, green: bg, blue: bg))
+    let t = FuzzyEngine.relativeLuminance(text)
+    return (max(t, bgLum) + 0.05) / (min(t, bgLum) + 0.05)
+  }
+
+  func testPillFillFallsBackWithoutWallpaper() {
+    let f = FuzzyEngine.pillFill(text: cWhite, wallpaperLum: nil)
+    XCTAssertFalse(f.light)
+    XCTAssertEqual(f.alpha, FuzzyEngine.pillAlpha(for: cWhite), accuracy: 1e-9)
+  }
+
+  func testPillFillLightTextOnLightWallpaperGoesDark() {
+    let f = FuzzyEngine.pillFill(text: cWhite, wallpaperLum: 1.0)
+    XCTAssertFalse(f.light)
+    XCTAssertGreaterThanOrEqual(contrast(cWhite, f, overWlum: 1.0), 4.5)
+    let p = FuzzyEngine.pillFill(text: cPastel, wallpaperLum: 0.85)
+    XCTAssertFalse(p.light)
+    XCTAssertGreaterThanOrEqual(contrast(cPastel, p, overWlum: 0.85), 4.5)
+  }
+
+  func testPillFillDarkTextOnDarkWallpaperGoesLight() {
+    // Der Fall, den die rein textbasierte Regel nicht konnte: dunkle
+    // Nutzerfarbe auf dunklem Wallpaper (dunkles Slideshow-Bild).
+    let f = FuzzyEngine.pillFill(text: cBlack, wallpaperLum: 0.02)
+    XCTAssertTrue(f.light)
+    XCTAssertGreaterThanOrEqual(contrast(cBlack, f, overWlum: 0.02), 4.5)
+  }
+
+  func testPillFillStaysInvisibleWhenContrastAlreadySufficient() {
+    // Heller Text auf dunklem Grund: braucht fast keine Pille.
+    XCTAssertEqual(
+      FuzzyEngine.pillFill(text: cWhite, wallpaperLum: 0.02).alpha, 0.12,
+      accuracy: 1e-9)
+    // Dunkler Text auf hellem Grund: ebenso.
+    XCTAssertEqual(
+      FuzzyEngine.pillFill(text: cBlack, wallpaperLum: 1.0).alpha, 0.12,
+      accuracy: 1e-9)
+  }
+
+  func testPillFillPrefersSideForHysteresis() {
+    // Beide Seiten bestehen hier ab 0.12: ohne Präferenz gewinnt dunkel,
+    // mit dunkler Präferenz bleibt dunkel, mit heller wechselt es.
+    XCTAssertEqual(FuzzyEngine.pillFill(text: cWhite, wallpaperLum: 0.02).light, false)
+    XCTAssertEqual(
+      FuzzyEngine.pillFill(text: cWhite, wallpaperLum: 0.02, preferred: false).light,
+      false)
+    XCTAssertEqual(
+      FuzzyEngine.pillFill(text: cWhite, wallpaperLum: 0.02, preferred: true).light,
+      true)
+  }
+
+  func testPillFillBestEffortOnImpossibleCombinations() {
+    // Mittegrau auf mittel-hellem Grund: kein Weg zu AA -> volle Pulle,
+    // Seite mit dem besseren Kontrast.
+    let mid = UserConfig.HexColor(red: 0.5, green: 0.5, blue: 0.5)
+    let f = FuzzyEngine.pillFill(text: mid, wallpaperLum: 0.18)
+    XCTAssertEqual(f.alpha, 0.8, accuracy: 1e-9)
+  }
 }

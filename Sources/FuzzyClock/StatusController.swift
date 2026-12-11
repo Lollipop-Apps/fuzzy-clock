@@ -10,12 +10,30 @@ final class StatusController: NSObject, NSMenuDelegate {
   private let item: NSStatusItem
   private var timer: Timer?
   private var lastImageKey: String = ""
+  private var workspaceObservers: [NSObjectProtocol] = []
   private var settingsWindow: NSWindow?
   /// View item of the calendar popup — rebuilt on every menu open so the
   /// first frame shows the current time (see menuNeedsUpdate).
   private var popupItem: NSMenuItem?
   /// Issue #3: kept as references so refresh() can re-label them on language switch.
   private var localizedMenuItems: (settings: NSMenuItem, quit: NSMenuItem)?
+  /// Hysteresis state for pillFill: side the pill was filled with last.
+  private var lastPillLight = false
+  /// Best known desktop luminance; refreshed by the gated poll below.
+  private var wallpaperLum: Double?
+  private var wallpaperPollAt = Date.distantPast
+  private var wallpaperSampling = false
+  /// File-source cache keyed by URL + content-modification date; negatives
+  /// (folder URLs, unreadable files) are cached too so they are not
+  /// re-decoded every poll.
+  private var wallpaperFileCache: (key: String, lum: Double?)?
+  /// Poll cadence for the wallpaper source — the desktop rotates on minute
+  /// scale, so 60 s is plenty. Tunable without rebuild:
+  /// `defaults write de.lollipop-apps.fuzzyclock wallpaperPollSeconds -int 30`.
+  private static var pollSeconds: TimeInterval {
+    let v = UserDefaults.standard.double(forKey: "wallpaperPollSeconds")
+    return v > 0 ? v : 60
+  }
 
   private func makeSettingsWindow() -> NSWindow {
     let window = NSWindow(
@@ -42,6 +60,22 @@ final class StatusController: NSObject, NSMenuDelegate {
     self.item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     super.init()
     buildMenu()
+    // Spaces may carry their own wallpaper (Mission Control → Desktop rechts
+    // klicken). Anders als Wallpaper-Wechsel hat Apple dafür EIN offizielles
+    // Event (activeSpaceDidChangeNotification, Doku 11.12. verifiziert) —
+    // nutzen wir für sofortiges Re-Sampling; der 60-s-Poll bleibt Backstop.
+    // didChangeScreenParameters (hängt an NSApplication, Default-Center)
+    // deckt Display-An-/Abbauen ab (Docking).
+    let observers: [(NotificationCenter, NSNotification.Name)] = [
+      (NSWorkspace.shared.notificationCenter, NSWorkspace.activeSpaceDidChangeNotification),
+      (NotificationCenter.default, NSApplication.didChangeScreenParametersNotification),
+    ]
+    for (center, name) in observers {
+      workspaceObservers.append(
+        center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+          Task { @MainActor [weak self] in self?.desktopEnvironmentChanged() }
+        })
+    }
     timer = Timer.scheduledTimer(
       timeInterval: 5, target: self,
       selector: #selector(tick), userInfo: nil, repeats: true)
@@ -84,7 +118,12 @@ final class StatusController: NSObject, NSMenuDelegate {
         blue: s.blueComponent)
     }
     let blended = FuzzyEngine.blend(start: c1, system: sys, end: c2, at: p)
-    let key = "\(text)|\(blended)"
+    // Issue #9, adaptiv nachgeschärft (11.12.): Füllseite + Intensität der
+    // Pille gegen den tatsächlichen Desktop (Detail-Kommentar unten).
+    let fill = FuzzyEngine.pillFill(
+      text: blended, wallpaperLum: wallpaperLuminance(now: now), preferred: lastPillLight)
+    lastPillLight = fill.light
+    let key = "\(text)|\(blended)|\(fill)"
     guard key != lastImageKey else { return }
     lastImageKey = key
 
@@ -97,17 +136,22 @@ final class StatusController: NSObject, NSMenuDelegate {
           srgbRed: blended.red, green: blended.green,
           blue: blended.blue, alpha: 1),
       ])
-    // Issue #9: dunkle 20%-Pille, damit helle Nutzerfarben auf hellem
-    // Desktop lesbar bleiben. Hintergrund als gezeichnetes Image, nicht als
-    // .backgroundColor-Attribut: die Titel-Renderung von NSButtonCell
-    // unterstützt laut Doku kein Background-Attribut (verifiziert per
-    // Pixelprobe — Attribut wurde schlicht ignoriert).
+    // Issue #9, adaptiv nachgeschärft (11.12.): WCAG-AA-Kontrast (≥ 4.5:1)
+    // der Schrift auf dem echten Desktop. FuzzyEngine.pillFill rechnet
+    // Füllseite und Intensität aus Text- und Wallpaper-Luminanz: heller
+    // Text auf hellem Grund → dunkle Pille, dunkler Text auf dunklem Grund
+    // → helle Pille, sonst kaum sichtbar. macOS wirft kein offizielles
+    // Wallpaper-Change-Event (Doku 11.12. verifiziert), darum pollen wir
+    // desktopImageURL im bestehenden 5s-Tick. Hintergrund als gezeichnetes
+    // Image, nicht als .backgroundColor-Attribut: die Titel-Renderung von
+    // NSButtonCell unterstützt laut Doku kein Background-Attribut
+    // (verifiziert per Pixelprobe — Attribut wurde schlicht ignoriert).
     let textSize = attr.size()
     let barH = button?.bounds.height ?? 22
     let pillSize = NSSize(
       width: ceil(textSize.width) + 10, height: max(barH - 4, ceil(textSize.height) + 2))
     let pill = NSImage(size: pillSize, flipped: false) { rect in
-      NSColor.black.withAlphaComponent(0.2).setFill()
+      (fill.light ? NSColor.white : NSColor.black).withAlphaComponent(fill.alpha).setFill()
       NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2).fill()
       attr.draw(at: NSPoint(x: 5, y: (rect.height - textSize.height) / 2))
       return true
@@ -118,6 +162,71 @@ final class StatusController: NSObject, NSMenuDelegate {
     button?.attributedTitle = NSAttributedString(string: "")
     button?.image = pill
     button?.imagePosition = .imageOnly
+  }
+
+  /// Space switch or display reconfiguration: re-sample the strip once the
+  /// switch animation has settled. Debounced — fast swipes post repeatedly.
+  private func desktopEnvironmentChanged() {
+    guard Date().timeIntervalSince(wallpaperPollAt) > 2, !wallpaperSampling else { return }
+    wallpaperPollAt = Date()
+    Task { @MainActor in
+      try? await Task.sleep(for: .milliseconds(400))
+      self.pollWallpaper()
+    }
+  }
+
+  /// Best known desktop luminance behind the status item; triggers a poll
+  /// when the (configurable, default 60 s) cadence is due and returns the
+  /// last known value meanwhile. No public wallpaper-change event exists in
+  /// macOS (Doku 11.12. verifiziert), so polling is the official path.
+  private func wallpaperLuminance(now: Date) -> Double? {
+    if now.timeIntervalSince(wallpaperPollAt) >= Self.pollSeconds, !wallpaperSampling {
+      wallpaperPollAt = now
+      pollWallpaper()
+    }
+    return wallpaperLum
+  }
+
+  private func pollWallpaper() {
+    // 1) File source: permission-free, exact for single-image wallpapers.
+    if let fileLum = fileSourceLuminance() {
+      applyWallpaperLum(fileLum)
+      return
+    }
+    // 2) Ground truth via ScreenCaptureKit (folder shuffle, dynamic .heic):
+    //    the rendered menu-bar strip, async; redraws when the value arrives.
+    guard let screen = item.button?.window?.screen ?? NSScreen.main else { return }
+    wallpaperSampling = true
+    Task { @MainActor [weak self] in
+      let lum = await Wallpaper.menuBarStripLuminance(on: screen)
+      guard let self else { return }
+      self.wallpaperSampling = false
+      self.applyWallpaperLum(lum)
+    }
+  }
+
+  /// Luminance from `desktopImageURL` if it points at a real image file.
+  /// Folder shuffles return the FOLDER (verified on Thomas' machine) and
+  /// dynamic .heic resolve nowhere — both yield nil and go to sampling.
+  private func fileSourceLuminance() -> Double? {
+    guard let screen = item.button?.window?.screen ?? NSScreen.main,
+      let url = NSWorkspace.shared.desktopImageURL(for: screen)
+    else { return nil }
+    let vals = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isDirectoryKey])
+    let mod = vals?.contentModificationDate
+    let key = "\(url.path)#\(mod?.timeIntervalSince1970 ?? -1)"
+    if let cached = wallpaperFileCache, cached.key == key { return cached.lum }
+    let lum = vals?.isDirectory == true ? nil : Wallpaper.luminance(ofFile: url)
+    wallpaperFileCache = (key, lum)  // negatives cache too — no per-poll decode
+    return lum
+  }
+
+  /// Adopt a fresh luminance and force a redraw of the pill fill.
+  private func applyWallpaperLum(_ lum: Double?) {
+    guard lum != wallpaperLum else { return }
+    wallpaperLum = lum
+    lastImageKey = ""  // fill may change with it — redraw on the next line
+    refresh()
   }
 
   private func buildMenu() {

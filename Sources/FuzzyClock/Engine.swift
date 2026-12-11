@@ -46,6 +46,80 @@ enum FuzzyEngine {
       blue: a.blue + (b.blue - a.blue) * f)
   }
 
+  /// WCAG relative luminance (0…1) of an sRGB color: channels linearized,
+  /// weighted by eye sensitivity. Definition: WCAG 2.x "relative luminance".
+  static func relativeLuminance(_ c: UserConfig.HexColor) -> Double {
+    0.2126 * linearChannel(c.red) + 0.7152 * linearChannel(c.green)
+      + 0.0722 * linearChannel(c.blue)
+  }
+
+  /// sRGB gamma → linear channel (WCAG definition).
+  private static func linearChannel(_ v: Double) -> Double {
+    v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+  }
+
+  /// Inverse of linearChannel: luminance of a neutral gray → its sRGB value.
+  private static func srgbFromLuminance(_ l: Double) -> Double {
+    l <= 0.0031308 ? l * 12.92 : 1.055 * pow(l, 1 / 2.4) - 0.055
+  }
+
+  /// Fill alpha of the dark pill behind the text — adaptive (11.12.): the
+  /// brighter the text, the darker the pill. Bright/pastel user colors on a
+  /// white desktop reach ≥ 4.5:1 (WCAG AA); the old flat 0.2 pill managed ~2.
+  /// Dark text keeps only a faint 0.12 veil — a dark pill UNDER dark text
+  /// would eat contrast, so it must not get darker there. Pure so it is
+  /// unit-testable (contrast proof lives in FuzzyEngineTests).
+  static func pillAlpha(for textColor: UserConfig.HexColor) -> Double {
+    min(max(0.82 * relativeLuminance(textColor), 0.12), 0.8)
+  }
+
+  /// Full contrast solution for the pill given the desktop's luminance:
+  /// picks fill side (dark vs. light) and the SMALLEST alpha that reaches
+  /// WCAG AA (4.5:1) between text and the composited pill-over-wallpaper
+  /// background. If neither side can reach AA, the side with the better
+  /// contrast at alpha 0.8 wins. `preferred` (last used side) gets a 0.06
+  /// alpha bonus so the pill does not flip sides on every tick when both
+  /// sides are about equal. wallpaperLum nil (wallpaper unknown — e.g.
+  /// dynamic .heic) falls back to the classic dark-only rule.
+  static func pillFill(
+    text: UserConfig.HexColor,
+    wallpaperLum: Double?,
+    preferred: Bool? = nil
+  ) -> (light: Bool, alpha: Double) {
+    guard let w = wallpaperLum else { return (false, pillAlpha(for: text)) }
+    let t = relativeLuminance(text)
+    // Treat the desktop as a neutral gray of that luminance; alpha
+    // compositing happens in sRGB space, hence the inverse transform.
+    let g = min(max(srgbFromLuminance(w), 0), 1)
+    func contrast(light: Bool, alpha: Double) -> Double {
+      let bg = linearChannel(g * (1 - alpha) + (light ? 1 : 0) * alpha)
+      return (max(t, bg) + 0.05) / (min(t, bg) + 0.05)
+    }
+    // Smallest AA-passing alpha per side (0.02 steps — invisible, cheap).
+    var pass: [Bool: Double] = [:]
+    for light in [false, true] {
+      var a = 0.12
+      while a <= 0.8 + 1e-9 {
+        if contrast(light: light, alpha: a) >= 4.5 {
+          pass[light] = a
+          break
+        }
+        a += 0.02
+      }
+    }
+    if let dark = pass[false], let lightA = pass[true] {
+      // Both sides work: take the gentler, `preferred` as tiebreaker.
+      if preferred == true, lightA <= dark + 0.06 { return (true, lightA) }
+      if preferred == false, dark <= lightA + 0.06 { return (false, dark) }
+      return dark <= lightA ? (false, dark) : (true, lightA)
+    }
+    if let a = pass[false] { return (false, a) }
+    if let a = pass[true] { return (true, a) }
+    // Best effort: neither side reaches AA (mid-gray on mid-gray).
+    return contrast(light: false, alpha: 0.8) >= contrast(light: true, alpha: 0.8)
+      ? (false, 0.8) : (true, 0.8)
+  }
+
   /// ISO-8601 week number (1...53) of the given date.
   static func isoWeek(for date: Date) -> Int {
     Calendar(identifier: .iso8601).component(.weekOfYear, from: date)
