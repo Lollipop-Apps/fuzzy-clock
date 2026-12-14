@@ -13,7 +13,7 @@ enum L10n {
       "tab_minutes": "Minuten",
       "sidebar_basics": "System",
       "sidebar_words": "Texte",
-      "general_subtitle": "Farben, Sprache und Autostart",
+      "general_subtitle": "Farben, Hintergrund, Sprache und Autostart",
       "appearance_section": "Darstellung",
       "minutes_subtitle": "Text für jeden 5-Minuten-Slot, %s wird durch das Stundenwort ersetzt",
       "hour_reference": "Stunden-Referenz",
@@ -23,6 +23,7 @@ enum L10n {
       "language_auto": "Automatisch",
       "color_left": "Farbe links (−2,5 min)",
       "color_right": "Farbe rechts (+2,5 min)",
+      "auto_adapt": "Automatische Anpassung an Hintergrundfarbe",
       "autostart": "Beim Anmelden starten",
       "autostart_hint":
         "Autostart ist nur im fertigen App-Bundle verfügbar (nicht bei `swift run`).",
@@ -54,7 +55,7 @@ enum L10n {
       "tab_minutes": "Minutes",
       "sidebar_basics": "System",
       "sidebar_words": "Texts",
-      "general_subtitle": "Colours, language and launch at login",
+      "general_subtitle": "Colours, background, language and launch at login",
       "appearance_section": "Appearance",
       "minutes_subtitle": "Text for every 5-minute slot, %s is replaced by the hour word",
       "hour_reference": "Hour reference",
@@ -64,6 +65,7 @@ enum L10n {
       "language_auto": "Automatic",
       "color_left": "Left colour (−2.5 min)",
       "color_right": "Right colour (+2.5 min)",
+      "auto_adapt": "Automatically adapt to background colour",
       "autostart": "Launch at login",
       "autostart_hint":
         "Autostart is only available in the built app bundle (not with `swift run`).",
