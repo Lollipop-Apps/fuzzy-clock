@@ -185,6 +185,12 @@ private struct GeneralPane: View {
           ColorSwatch(keyPath: \.colorEnd)
         }
         rowDivider()
+        SettingRow(title: L10n.t("auto_adapt", lang)) {
+          Toggle("", isOn: $store.user.autoAdaptBackground)
+            .labelsHidden()
+            .toggleStyle(.switch)
+        }
+        rowDivider()
         SettingRow(title: L10n.t("autostart", lang)) {
           Toggle("", isOn: autostartBinding)
             .labelsHidden()

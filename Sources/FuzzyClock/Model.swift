@@ -46,4 +46,32 @@ struct UserConfig: Codable, Equatable {
   var languageOverride: String? = nil
   var colorStart: HexColor = HexColor(red: 0.45, green: 0.45, blue: 0.50)  // -2.5 min
   var colorEnd: HexColor = HexColor(red: 0.10, green: 0.10, blue: 0.12)  // +2.5 min
+  /// „Automatische Anpassung an Hintergrundfarbe" (task t_c0a98af1): AN =
+  /// adaptive Kontrast-Pille mit Wallpaper-Erkennung (Verhalten von 0.4.2,
+  /// Default). AUS = StatusController ruft Wallpaper.swift nie auf — kein
+  /// Poll, kein ScreenCaptureKit, kein Bildschirmaufnahme-Prompt; die Pille
+  /// läuft auf dem nil-Fallback der Engine. Fehlender Schlüssel im
+  /// persistierten JSON decodiert auf AN (siehe init(from:)).
+  var autoAdaptBackground: Bool = true
+
+  /// Default-Konfiguration (frische Installation): ausgelieferte Farben,
+  /// Sprache automatisch, Hintergrund-Anpassung AN.
+  init() {}
+
+  /// Handgeschrieben statt synthetisiert: der synthetisierte Decoder
+  /// verlangt jeden Schlüssel (auf dieser Toolchain empirisch verifiziert,
+  /// 14.12.: `keyNotFound` ohne Default-Fallback). Der persistierte Blob in
+  /// UserDefaults stammt aber von älteren App-Versionen und kennt später
+  /// ergänzte Felder nicht — fiel das Decode fehl, landete ConfigStore beim
+  /// kompletten `UserConfig()` und der Nutzer verlor still seine Farben und
+  /// seinen Sprachpin. Regel für neue Felder: `decodeIfPresent` + Default;
+  /// Bestandsfelder behalten ihre strikte Semantik.
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    self.init()
+    languageOverride = try c.decodeIfPresent(String.self, forKey: .languageOverride)
+    colorStart = try c.decode(HexColor.self, forKey: .colorStart)
+    colorEnd = try c.decode(HexColor.self, forKey: .colorEnd)
+    autoAdaptBackground = try c.decodeIfPresent(Bool.self, forKey: .autoAdaptBackground) ?? true
+  }
 }

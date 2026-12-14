@@ -23,6 +23,7 @@ enum L10n {
       "language_auto": "Automatisch",
       "color_left": "Farbe links (−2,5 min)",
       "color_right": "Farbe rechts (+2,5 min)",
+      "auto_adapt": "Automatische Anpassung an Hintergrundfarbe",
       "autostart": "Beim Anmelden starten",
       "autostart_hint":
         "Autostart ist nur im fertigen App-Bundle verfügbar (nicht bei `swift run`).",
@@ -64,6 +65,7 @@ enum L10n {
       "language_auto": "Automatic",
       "color_left": "Left colour (−2.5 min)",
       "color_right": "Right colour (+2.5 min)",
+      "auto_adapt": "Automatically adapt to background colour",
       "autostart": "Launch at login",
       "autostart_hint":
         "Autostart is only available in the built app bundle (not with `swift run`).",

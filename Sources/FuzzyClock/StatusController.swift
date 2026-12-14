@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// Owns the NSStatusItem: fuzzy text + interpolated color, refreshed every 5 s.
@@ -23,10 +24,18 @@ final class StatusController: NSObject, NSMenuDelegate {
   private var wallpaperLum: Double?
   private var wallpaperPollAt = Date.distantPast
   private var wallpaperSampling = false
+  /// Abo auf die Setting-Änderung von „Automatische Anpassung an
+  /// Hintergrundfarbe" (`ConfigStore.$user`, @Published) — der Toggle wirkt
+  /// ohne Neustart.
+  private var autoAdaptCancellable: AnyCancellable?
   /// File-source cache keyed by URL + content-modification date; negatives
   /// (folder URLs, unreadable files) are cached too so they are not
   /// re-decoded every poll.
   private var wallpaperFileCache: (key: String, lum: Double?)?
+  /// Gate der gesamten Hintergrund-Anpassung (Settings-Toggle „Automatische
+  /// Anpassung an Hintergrundfarbe", Default AN = Verhalten von 0.4.2).
+  /// AUS: kein `Wallpaper`-Aufruf, kein Poll, kein TCC-Prompt.
+  private var autoAdaptEnabled: Bool { store.user.autoAdaptBackground }
   /// Poll cadence for the wallpaper source — the desktop rotates on minute
   /// scale, so 60 s is plenty. Tunable without rebuild:
   /// `defaults write de.lollipop-apps.fuzzyclock wallpaperPollSeconds -int 30`.
@@ -76,6 +85,19 @@ final class StatusController: NSObject, NSMenuDelegate {
           Task { @MainActor [weak self] in self?.desktopEnvironmentChanged() }
         })
     }
+    // Der Toggle „Automatische Anpassung an Hintergrundfarbe" wirkt ohne
+    // Neustart: ConfigStore.user ist @Published, wir reagieren auf seine
+    // Änderung. dropFirst() verwirft die Initial-Emission — der Anfangszustand
+    // wird ohnehin bei jedem refresh() über autoAdaptEnabled frisch gelesen.
+    autoAdaptCancellable = store.$user
+      .map(\.autoAdaptBackground)
+      .dropFirst()
+      .removeDuplicates()
+      .sink { [weak self] enabled in
+        // @Published feuert im willSet — der MainActor-Hop stellt sicher,
+        // dass store.user bei Handlerlauf schon den neuen Wert trägt.
+        Task { @MainActor [weak self] in self?.autoAdaptSettingChanged(enabled) }
+      }
     timer = Timer.scheduledTimer(
       timeInterval: 5, target: self,
       selector: #selector(tick), userInfo: nil, repeats: true)
@@ -167,7 +189,9 @@ final class StatusController: NSObject, NSMenuDelegate {
   /// Space switch or display reconfiguration: re-sample the strip once the
   /// switch animation has settled. Debounced — fast swipes post repeatedly.
   private func desktopEnvironmentChanged() {
-    guard Date().timeIntervalSince(wallpaperPollAt) > 2, !wallpaperSampling else { return }
+    guard autoAdaptEnabled,
+      Date().timeIntervalSince(wallpaperPollAt) > 2, !wallpaperSampling
+    else { return }
     wallpaperPollAt = Date()
     Task { @MainActor in
       try? await Task.sleep(for: .milliseconds(400))
@@ -179,7 +203,10 @@ final class StatusController: NSObject, NSMenuDelegate {
   /// when the (configurable, default 60 s) cadence is due and returns the
   /// last known value meanwhile. No public wallpaper-change event exists in
   /// macOS (Doku 11.12. verifiziert), so polling is the official path.
+  /// Mit ausgeschalteter Hintergrund-Anpassung: immer nil — kein Poll, die
+  /// Pille läuft auf dem nil-Fallback der Engine.
   private func wallpaperLuminance(now: Date) -> Double? {
+    guard autoAdaptEnabled else { return nil }
     if now.timeIntervalSince(wallpaperPollAt) >= Self.pollSeconds, !wallpaperSampling {
       wallpaperPollAt = now
       pollWallpaper()
@@ -188,6 +215,12 @@ final class StatusController: NSObject, NSMenuDelegate {
   }
 
   private func pollWallpaper() {
+    // Authoritative Gate: jeder Pfad, der Wallpaper.swift erreicht (Dekoder
+    // der Datei-Quelle oder ScreenCaptureKit-Capture — und damit der
+    // Bildschirmaufnahme-TCC), läuft hier durch. Die Guards der Aufrufer
+    // allein reichen nicht, denn der verzögerte Space-Trigger kann ein
+    // Umschalten auf AUS überleben.
+    guard autoAdaptEnabled else { return }
     // 1) File source: permission-free, exact for single-image wallpapers.
     if let fileLum = fileSourceLuminance() {
       applyWallpaperLum(fileLum)
@@ -221,11 +254,28 @@ final class StatusController: NSObject, NSMenuDelegate {
     return lum
   }
 
-  /// Adopt a fresh luminance and force a redraw of the pill fill.
+  /// Adopt a fresh luminance and force a redraw of the pill fill. Spät
+  /// eintreffende Werte (laufende Capture wurde während AN gestartet, der
+  /// Toggle ging zwischenzeitlich auf AUS) werden verworfen — AUS hält keine
+  /// Wallpaper-Luminanz vor.
   private func applyWallpaperLum(_ lum: Double?) {
-    guard lum != wallpaperLum else { return }
+    guard autoAdaptEnabled, lum != wallpaperLum else { return }
     wallpaperLum = lum
     lastImageKey = ""  // fill may change with it — redraw on the next line
+    refresh()
+  }
+
+  /// Der Nutzer hat „Automatische Anpassung an Hintergrundfarbe" umgelegt —
+  /// sofort wirksam, ohne Neustart. AUS verwirft die gecachte Luminanz (die
+  /// Pille fällt sichtbar auf das nil-Verhalten zurück); AN erzwingt beim
+  /// nächsten Refresh sofortige Neu-Probe.
+  private func autoAdaptSettingChanged(_ enabled: Bool) {
+    if enabled {
+      wallpaperPollAt = .distantPast
+    } else {
+      wallpaperLum = nil
+    }
+    lastImageKey = ""
     refresh()
   }
 
