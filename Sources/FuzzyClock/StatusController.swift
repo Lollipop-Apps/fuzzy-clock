@@ -87,12 +87,16 @@ final class StatusController: NSObject, NSMenuDelegate {
     }
     // Der Toggle „Automatische Anpassung an Hintergrundfarbe" wirkt ohne
     // Neustart: ConfigStore.user ist @Published, wir reagieren auf seine
-    // Änderung. dropFirst() verwirft die Initial-Emission — der Anfangszustand
-    // wird ohnehin bei jedem refresh() über autoAdaptEnabled frisch gelesen.
+    // Änderung. removeDuplicates VOR dropFirst (Review-Befund NITPICK-1,
+    // 14.12.): sonst verliert dropFirst den Vergleichswert der
+    // Initial-Emission und der erste fremde Config-Edit nach dem Start feuert
+    // einen überflüssigen Handler-Lauf. dropFirst verwirft die Initial-
+    // Emission — der Anfangszustand wird ohnehin bei jedem refresh() über
+    // autoAdaptEnabled frisch gelesen.
     autoAdaptCancellable = store.$user
       .map(\.autoAdaptBackground)
-      .dropFirst()
       .removeDuplicates()
+      .dropFirst()
       .sink { [weak self] enabled in
         // @Published feuert im willSet — der MainActor-Hop stellt sicher,
         // dass store.user bei Handlerlauf schon den neuen Wert trägt.
