@@ -57,4 +57,29 @@ final class UserConfigTests: XCTestCase {
     XCTAssertEqual(L10n.t("auto_adapt", "de"), "Automatische Anpassung an Hintergrundfarbe")
     XCTAssertEqual(L10n.t("auto_adapt", "en"), "Automatically adapt to background colour")
   }
+
+  // MARK: ConfigStore.decodeUserConfig — Härtung (t_e5dcbf1e)
+
+  /// First launch (no blob at all): shipped defaults, no error path taken.
+  func testMissingBlobYieldsDefaults() {
+    XCTAssertEqual(ConfigStore.decodeUserConfig(nil), UserConfig())
+  }
+
+  /// An EXISTING but corrupt blob must fall back to defaults instead of
+  /// crashing. The fallback additionally logs one NSLog (value asserted here;
+  /// the log line itself is codelesart — NSLog is not capturable in-process).
+  func testCorruptBlobFallsBackToDefaults() {
+    let cfg = ConfigStore.decodeUserConfig(Data("{ not json".utf8))
+    XCTAssertEqual(cfg, UserConfig())
+  }
+
+  /// A valid blob decodes exactly like the old inline path did — the
+  /// hardening must not change behavior on the happy path.
+  func testValidBlobDecodesThroughHardenedPath() throws {
+    var cfg = UserConfig()
+    cfg.autoAdaptBackground = false
+    cfg.languageOverride = "en"
+    let decoded = ConfigStore.decodeUserConfig(try JSONEncoder().encode(cfg))
+    XCTAssertEqual(decoded, cfg)
+  }
 }
