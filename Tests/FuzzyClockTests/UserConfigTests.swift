@@ -66,8 +66,8 @@ final class UserConfigTests: XCTestCase {
   }
 
   /// An EXISTING but corrupt blob must fall back to defaults instead of
-  /// crashing. The fallback additionally logs one NSLog (value asserted here;
-  /// the log line itself is codelesart — NSLog is not capturable in-process).
+  /// crashing. The fallback also logs — pinned in UserConfigLogTests
+  /// (stderr capture), not asserted here.
   func testCorruptBlobFallsBackToDefaults() {
     let cfg = ConfigStore.decodeUserConfig(Data("{ not json".utf8))
     XCTAssertEqual(cfg, UserConfig())
