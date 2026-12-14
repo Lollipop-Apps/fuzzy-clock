@@ -11,7 +11,9 @@ import Foundation
 final class ConfigStore: ObservableObject {
   @MainActor static let shared = ConfigStore()
 
-  private static let defaultsKey = "fuzzyclock.userconfig.v1"
+  // nonisolated: unveränderliches String-Konstante (Sendable), wird auch vom
+  // nonisolated decodeUserConfig gebraucht.
+  nonisolated private static let defaultsKey = "fuzzyclock.userconfig.v1"
 
   @Published var user: UserConfig { didSet { persist() } }
   /// The working copy for the currently active language (what the UI edits).
@@ -27,10 +29,7 @@ final class ConfigStore: ObservableObject {
   private var lastSavedData: [String: Data] = [:]
 
   private init() {
-    let data =
-      (try? JSONDecoder().decode(
-        UserConfig.self,
-        from: UserDefaults.standard.data(forKey: Self.defaultsKey) ?? Data())) ?? UserConfig()
+    let data = Self.decodeUserConfig(UserDefaults.standard.data(forKey: Self.defaultsKey))
     Self.migrateLegacyOverrides()
     let langs = Self.scanLanguages()
     let lang =
@@ -169,6 +168,24 @@ final class ConfigStore: ObservableObject {
   }
 
   // MARK: - Persistence
+
+  /// Decodes the persisted user blob. Missing blob (first launch) lands on the
+  /// shipped defaults silently — that is not an error. An EXISTING but
+  /// undecodable blob logs one NSLog before falling back: without it the user
+  /// loses colors and language pin completely unnoticed (giovanni's review
+  /// finding on PR #33, 14.12.). nonisolated + Data-parameterized so tests
+  /// can drive both paths without touching UserDefaults.
+  nonisolated static func decodeUserConfig(_ raw: Data?) -> UserConfig {
+    guard let raw else { return UserConfig() }
+    do {
+      return try JSONDecoder().decode(UserConfig.self, from: raw)
+    } catch {
+      NSLog(
+        "FuzzyClock: user config under '\(defaultsKey)' could not be decoded (\(error)) — "
+          + "falling back to shipped defaults; colors and language pin are lost.")
+      return UserConfig()
+    }
+  }
 
   /// User edit (UI field, preset button): write the whole config back to the
   /// language's JSON file — pretty, so it stays a pleasant editing target.
