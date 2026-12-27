@@ -1,0 +1,233 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+/* FuzzyClock Settings-Mockup, macOS-27-Anmutung (Referenz: offizieller
+   Apple-Design-Resources-Kit-Preview: weiche lila Verlaeufe, grosse Rundungen).
+   Inhalt 1:1 aus Sources/FuzzyClock/SettingsView.swift + L10n.swift (de)
+   + Resources/fuzzy.de.json (Default-Woerter) + Model.swift (Default-Farben). */
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  width:2464px;background:linear-gradient(160deg,#EEEBF7 0%,#F8F6FC 50%,#E4E0F0 100%);
+  font-family:-apple-system,'SF Pro Text','Helvetica Neue',sans-serif;color:#1D1C24;
+  display:flex;gap:44px;padding:48px;align-items:flex-start;
+}
+.col{display:flex;flex-direction:column;align-items:center}
+.caption{margin-top:12px;font-size:12px;color:#5D5A6B}
+
+/* ---------- window chrome ---------- */
+.window{
+  position:relative;width:760px;height:660px;background:#F7F6FA;border:1px solid #E2DEEE;
+  border-radius:14px;box-shadow:0 20px 50px rgba(45,38,80,.18);display:flex;overflow:hidden;
+}
+.window-chrome{position:relative;display:flex;flex:none;height:100%}
+.traffic{position:absolute;top:16px;left:18px;display:flex;gap:8px;z-index:5}
+.traffic i{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.08)}
+.t-red{background:#FF5F57}.t-yellow{background:#FEBC2E}.t-green{background:#28C840}
+.sidebar{
+  width:215px;height:100%;background:#EDEBF4;border-right:1px solid #DFDBEA;
+  padding:52px 8px 16px;
+}
+.side-head{font-size:11px;font-weight:600;color:#666273;padding:10px 8px 4px}
+.side-row{display:flex;align-items:center;gap:9px;height:26px;padding:0 8px;border-radius:6px;font-size:13px;color:#2C2A36}
+.side-row.selected{background:#E3D8F5;color:#4A3A73;font-weight:500}
+.ic{position:relative;width:14px;height:14px;flex:none}
+.ic .ring{position:absolute;inset:0;border:1.5px solid #666273;border-radius:50%}
+.selected .ic .ring{border-color:#4A3A73}
+.selected .ic .tooth,.selected .ic .hand,.selected .ic .crown{background:#4A3A73}
+.ic .tooth{position:absolute;width:2px;height:3px;background:#666273}
+.ic .t-n{left:6px;top:-2px}.ic .t-s{left:6px;bottom:-2px}.ic .t-w{left:-2px;top:6px}.ic .t-e{right:-2px;top:6px}
+.ic .hand{position:absolute;left:6.3px;bottom:7px;width:1.4px;height:4.5px;background:#666273;transform-origin:50% 100%}
+.ic .h-min{transform:rotate(0deg)}.ic .h-hour{transform:rotate(120deg)}
+.ic .crown{position:absolute;left:5px;top:-3px;width:4px;height:2.5px;background:#666273;border-radius:1px}
+.ic-heart{font-size:13px;color:#666273;width:14px;text-align:center}
+.selected .ic-heart{color:#4A3A73}
+
+/* ---------- detail pane ---------- */
+.detail{flex:1;padding:24px;overflow:hidden}
+.pane-title{font-size:26px;font-weight:700;letter-spacing:-.2px}
+.pane-sub{font-size:13px;color:#666273;margin-top:4px}
+.sec-head{font-size:13px;font-weight:600;margin:18px 0 8px}
+.card,.hours-input,.minutes-input{background:#FFFFFF;border:1px solid #E9E6F2;border-radius:12px;padding:0 14px}
+.row,.bg-toggle{display:flex;align-items:center;padding:9px 0;font-size:13px;gap:12px}
+.row .spacer{flex:1;min-width:16px}
+.divider{height:1px;background:#ECEAF4;margin-left:-14px;margin-right:-14px;padding-left:14px}
+.divider i{display:block;height:1px;background:#ECEAF4}
+.hint{font-size:11px;color:#666273;margin-top:8px;line-height:1.45}
+
+/* ---------- controls ---------- */
+.picker{position:relative;width:130px;height:22px;background:#fff;border:1px solid #CFCBDC;border-radius:6px;font-size:12.5px;display:flex;align-items:center;padding:0 8px}
+.picker .chev{position:absolute;right:8px;top:8px;width:6px;height:6px;border-right:1.5px solid #55525F;border-bottom:1.5px solid #55525F;transform:rotate(45deg)}
+.swatch{width:46px;height:22px;border-radius:11px;border:1px solid #C9C5D6}
+.sw-left{background:#737380}.sw-right{background:#1A1A1F}
+.switch{position:relative;width:38px;height:22px;border-radius:11px;flex:none}
+.switch.on{background:#8B6FC4}.switch.off{background:#D9D6E4}
+.switch i{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.switch.on i{left:18px}
+.switch.small{width:26px;height:15px;border-radius:8px}
+.switch.small i{width:11px;height:11px;top:2px;left:2px}
+.switch.small.on i{left:13px}
+.button{background:#fff;border:1px solid #CFCBDC;border-radius:6px;font-size:12.5px;padding:4px 11px;color:#1D1C24}
+.field{flex:1;height:21px;background:#fff;border:1px solid #CFCBDC;border-radius:5px;font-size:13px;display:flex;align-items:center;padding:0 6px;white-space:nowrap}
+.field.placeholder{color:#9B97A8}
+.hour-label{width:84px;flex:none;font-size:13px}
+.slot-label{width:36px;flex:none;font-size:13px;color:#666273;font-family:ui-monospace,'SF Mono',monospace}
+.offset{display:flex;align-items:center;gap:6px;font-size:11px;color:#666273;flex:none}
+.preset-row{display:flex;align-items:center;gap:10px;margin:16px 0 10px;font-size:13px}
+.preset-row .lbl{font-weight:600;color:#666273;font-size:12.5px}
+
+/* ---------- floating colour panel (NSColorPanel, vereinfacht) ---------- */
+.color-panel{
+  position:absolute;left:496px;top:238px;width:248px;background:#F7F6FA;border:1px solid #DDD8EA;
+  border-radius:12px;box-shadow:0 14px 36px rgba(30,25,50,.32);padding:12px;z-index:9;
+}
+.cp-tools{display:flex;gap:8px;margin-bottom:10px}
+.cp-tool{width:22px;height:22px;border-radius:50%;background:#D9D6E4}
+.cp-tool.wheel{background:conic-gradient(#F00,#FF0,#0F0,#0FF,#00F,#F0F,#F00);border:2px solid #8B6FC4}
+.cp-tool.sq{border-radius:5px;background:linear-gradient(to top,#000,rgba(0,0,0,0)),linear-gradient(to right,#fff,#E0483D)}
+.cp-sb{width:224px;height:118px;border-radius:6px;background:linear-gradient(to top,#000,rgba(0,0,0,0)),linear-gradient(to right,#fff,#E0483D);position:relative}
+.cp-dot{position:absolute;left:152px;top:38px;width:10px;height:10px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.5)}
+.cp-hue{width:224px;height:12px;border-radius:6px;margin-top:10px;background:linear-gradient(90deg,#F00,#FF0,#0F0,#0FF,#00F,#F0F,#F00);position:relative}
+.cp-hue i{position:absolute;left:128px;top:-2px;width:14px;height:16px;border:2px solid #fff;border-radius:4px;box-shadow:0 0 3px rgba(0,0,0,.5)}
+.cp-samples{display:flex;gap:14px;margin-top:12px;align-items:flex-start}
+.cp-samp .chip{width:46px;height:20px;border-radius:4px;border:1px solid #C9C5D6}
+.cp-samp .cap{font-size:10px;color:#666273;margin-top:3px;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- ============ FENSTER 1: ALLGEMEIN ============ -->
+<div class="col">
+<div class="window" id="win-general">
+  <div class="window-chrome">
+    <div class="traffic"><i class="t-red"></i><i class="t-yellow"></i><i class="t-green"></i></div>
+    <div class="sidebar">
+      <div class="side-head">System</div>
+      <div class="side-row selected"><span class="ic"><span class="ring"></span><span class="tooth t-n"></span><span class="tooth t-s"></span><span class="tooth t-w"></span><span class="tooth t-e"></span></span>Allgemein</div>
+      <div class="side-head">Texte</div>
+      <div class="side-row"><span class="ic"><span class="ring"></span><span class="hand h-min"></span><span class="hand h-hour"></span></span>Stunden</div>
+      <div class="side-row"><span class="ic"><span class="ring"></span><span class="crown"></span><span class="hand h-hour"></span></span>Minuten</div>
+      <div class="side-head">&nbsp;</div>
+      <div class="side-row"><span class="ic-heart">&#9829;</span>Unterst&uuml;tzung</div>
+    </div>
+  </div>
+  <div class="detail">
+    <div class="pane-title">Allgemein</div>
+    <div class="pane-sub">Farben, Hintergrund, Sprache und Autostart</div>
+    <div class="sec-head">Darstellung</div>
+    <div class="card">
+      <div class="row">Sprache<span class="spacer"></span>
+        <div class="picker">Automatisch<span class="chev"></span></div>
+      </div>
+      <div class="divider"><i></i></div>
+      <div class="color-picker">
+        <div class="row">Farbe links (&minus;2,5 min)<span class="spacer"></span><span class="swatch sw-left"></span></div>
+        <div class="divider"><i></i></div>
+        <div class="row">Farbe rechts (+2,5 min)<span class="spacer"></span><span class="swatch sw-right"></span></div>
+      </div>
+      <div class="divider"><i></i></div>
+      <div class="bg-toggle">Automatische Anpassung an Hintergrundfarbe<span class="spacer"></span><span class="switch on"><i></i></span></div>
+      <div class="divider"><i></i></div>
+      <div class="row">Beim Anmelden starten<span class="spacer"></span><span class="switch on"><i></i></span></div>
+    </div>
+    <div class="sec-head">System-Uhr</div>
+    <div class="card">
+      <div class="row">Auf Analog-Minimal reduzieren<span class="spacer"></span><span class="switch off"><i></i></span></div>
+      <div class="divider"><i></i></div>
+      <div class="row"><span class="button">Uhr-Optionen in den Systemeinstellungen &ouml;ffnen</span></div>
+    </div>
+    <div class="hint">Ersetzen oder ausblenden l&auml;sst sich die System-Uhr auf macOS 26+ nicht &mdash; der Schalter dazu liegt in einem gesch&uuml;tzten Bereich, den keine App schreiben darf. Der kleinste legale Hebel: Analog-Zeiger ohne Datum, gut &#8531; der Breite, aus den Augen. Stets umkehrbar; die Men&uuml;leiste flackert kurz.</div>
+  </div>
+
+  <div class="color-panel">
+    <div class="cp-tools"><span class="cp-tool wheel"></span><span class="cp-tool sq"></span><span class="cp-tool"></span><span class="cp-tool"></span><span class="cp-tool"></span></div>
+    <div class="cp-sb"><span class="cp-dot"></span></div>
+    <div class="cp-hue"><i></i></div>
+    <div class="cp-samples">
+      <div class="cp-samp"><div class="chip" style="background:#737380"></div><div class="cap">Aktuell</div></div>
+      <div class="cp-samp"><div class="chip" style="background:#5F6A8C"></div><div class="cap">Neu</div></div>
+    </div>
+  </div>
+</div>
+<div class="caption">Allgemein &middot; Farbe links &ouml;ffnet den Farbpanel am Swatch</div>
+</div>
+
+<!-- ============ FENSTER 2: STUNDEN ============ -->
+<div class="col">
+<div class="window" id="win-hours">
+  <div class="window-chrome">
+    <div class="traffic"><i class="t-red"></i><i class="t-yellow"></i><i class="t-green"></i></div>
+    <div class="sidebar">
+      <div class="side-head">System</div>
+      <div class="side-row"><span class="ic"><span class="ring"></span><span class="tooth t-n"></span><span class="tooth t-s"></span><span class="tooth t-w"></span><span class="tooth t-e"></span></span>Allgemein</div>
+      <div class="side-head">Texte</div>
+      <div class="side-row selected"><span class="ic"><span class="ring"></span><span class="hand h-min"></span><span class="hand h-hour"></span></span>Stunden</div>
+      <div class="side-row"><span class="ic"><span class="ring"></span><span class="crown"></span><span class="hand h-hour"></span></span>Minuten</div>
+      <div class="side-head">&nbsp;</div>
+      <div class="side-row"><span class="ic-heart">&#9829;</span>Unterst&uuml;tzung</div>
+    </div>
+  </div>
+  <div class="detail">
+    <div class="pane-title">Stunden</div>
+    <div class="pane-sub">Wort f&uuml;r die Stunde &mdash; erscheint im Text anstelle von %s</div>
+    <div class="sec-head">&nbsp;</div>
+    <div class="hours-input">
+      <div class="row"><span class="hour-label">1 Uhr:</span><div class="field">Eins</div></div><div class="divider"><i></i></div>
+      <div class="row"><span class="hour-label">2 Uhr:</span><div class="field">Zwei</div></div><div class="divider"><i></i></div>
+      <div class="row"><span class="hour-label">3 Uhr:</span><div class="field">Drei</div></div><div class="divider"><i></i></div>
+      <div class="row"><span class="hour-label">4 Uhr:</span><div class="field">Vier</div></div><div class="divider"><i></i></div>
+      <div class="row"><span class="hour-label">5 Uhr:</span><div class="field">F&uuml;nf</div></div><div class="divider"><i></i></div>
+      <div class="row"><span class="hour-label">6 Uhr:</span><div class="field">Sechs</div></div><div class="divider"><i></i></div>
+      <div class="row"><span class="hour-label">7 Uhr:</span><div class="field">Sieben</div></div><div class="divider"><i></i></div>
+      <div class="row"><span class="hour-label">8 Uhr:</span><div class="field">Acht</div></div><div class="divider"><i></i></div>
+      <div class="row"><span class="hour-label">9 Uhr:</span><div class="field">Neun</div></div><div class="divider"><i></i></div>
+      <div class="row"><span class="hour-label">10 Uhr:</span><div class="field">Zehn</div></div><div class="divider"><i></i></div>
+      <div class="row"><span class="hour-label">11 Uhr:</span><div class="field">Elf</div></div><div class="divider"><i></i></div>
+      <div class="row"><span class="hour-label">12 Uhr:</span><div class="field">Zw&ouml;lf</div></div>
+    </div>
+  </div>
+</div>
+<div class="caption">Stunden &middot; 12 Stundenw&ouml;rter (Default aus fuzzy.de.json)</div>
+</div>
+
+<!-- ============ FENSTER 3: MINUTEN ============ -->
+<div class="col">
+<div class="window" id="win-minutes">
+  <div class="window-chrome">
+    <div class="traffic"><i class="t-red"></i><i class="t-yellow"></i><i class="t-green"></i></div>
+    <div class="sidebar">
+      <div class="side-head">System</div>
+      <div class="side-row"><span class="ic"><span class="ring"></span><span class="tooth t-n"></span><span class="tooth t-s"></span><span class="tooth t-w"></span><span class="tooth t-e"></span></span>Allgemein</div>
+      <div class="side-head">Texte</div>
+      <div class="side-row"><span class="ic"><span class="ring"></span><span class="hand h-min"></span><span class="hand h-hour"></span></span>Stunden</div>
+      <div class="side-row selected"><span class="ic"><span class="ring"></span><span class="crown"></span><span class="hand h-hour"></span></span>Minuten</div>
+      <div class="side-head">&nbsp;</div>
+      <div class="side-row"><span class="ic-heart">&#9829;</span>Unterst&uuml;tzung</div>
+    </div>
+  </div>
+  <div class="detail">
+    <div class="pane-title">Minuten</div>
+    <div class="pane-sub">Text f&uuml;r jeden 5-Minuten-Slot, %s wird durch das Stundenwort ersetzt</div>
+    <div class="preset-row"><span class="lbl">Presets:</span><span class="button">West</span><span class="button">Ost</span><span class="spacer"></span><span class="button">Zur&uuml;cksetzen</span></div>
+    <div class="minutes-input">
+      <div class="row"><span class="slot-label">:00</span><div class="field">%s Uhr</div><span class="offset">0 <span class="switch small off"><i></i></span> +1 h</span></div><div class="divider"><i></i></div>
+      <div class="row"><span class="slot-label">:05</span><div class="field">Kurz nach %s</div><span class="offset">0 <span class="switch small off"><i></i></span> +1 h</span></div><div class="divider"><i></i></div>
+      <div class="row"><span class="slot-label">:10</span><div class="field">10 nach %s</div><span class="offset">0 <span class="switch small off"><i></i></span> +1 h</span></div><div class="divider"><i></i></div>
+      <div class="row"><span class="slot-label">:15</span><div class="field">Viertel %s</div><span class="offset">0 <span class="switch small on"><i></i></span> +1 h</span></div><div class="divider"><i></i></div>
+      <div class="row"><span class="slot-label">:20</span><div class="field">10 vor halb %s</div><span class="offset">0 <span class="switch small on"><i></i></span> +1 h</span></div><div class="divider"><i></i></div>
+      <div class="row"><span class="slot-label">:25</span><div class="field">Kurz vor halb %s</div><span class="offset">0 <span class="switch small on"><i></i></span> +1 h</span></div><div class="divider"><i></i></div>
+      <div class="row"><span class="slot-label">:30</span><div class="field">Halb %s</div><span class="offset">0 <span class="switch small on"><i></i></span> +1 h</span></div><div class="divider"><i></i></div>
+      <div class="row"><span class="slot-label">:35</span><div class="field">Kurz nach halb %s</div><span class="offset">0 <span class="switch small on"><i></i></span> +1 h</span></div><div class="divider"><i></i></div>
+      <div class="row"><span class="slot-label">:40</span><div class="field">10 nach halb %s</div><span class="offset">0 <span class="switch small on"><i></i></span> +1 h</span></div><div class="divider"><i></i></div>
+      <div class="row"><span class="slot-label">:45</span><div class="field">Dreiviertel %s</div><span class="offset">0 <span class="switch small on"><i></i></span> +1 h</span></div><div class="divider"><i></i></div>
+      <div class="row"><span class="slot-label">:50</span><div class="field">10 vor %s</div><span class="offset">0 <span class="switch small on"><i></i></span> +1 h</span></div><div class="divider"><i></i></div>
+      <div class="row"><span class="slot-label">:55</span><div class="field">Kurz vor %s</div><span class="offset">0 <span class="switch small on"><i></i></span> +1 h</span></div>
+    </div>
+  </div>
+</div>
+<div class="caption">Minuten &middot; Slots mit Template und 0/+1-h-Umschalter</div>
+</div>
+
+</body>
+</html>
